@@ -2636,6 +2636,7 @@ function quoteDocHtml(q,withCss=true){
   const terms=String(q.terms||'').split('\n').filter(x=>x.trim());
   const info=(l1,v1,l2,v2,ln)=>`<tr style="height:${qh(13.5)}"><td colspan="2" class="b">${l1}</td><td colspan="2" class="${ln.includes('L')?'bb':''} ${ln.includes('T')?'bt':''}">${v1}</td><td colspan="2" class="r b">${l2}</td><td colspan="3" class="bb ${ln.includes('T')?'bt':''}">${v2}</td></tr>`;
   const B2='border-right:2px solid #000';
+  const mob=v=>{ v=String(v||'').trim(); return v?(/^mobile/i.test(v)?v:'Mobile : '+v):''; };
   const page1=`<div class="pg"><img class="logo" src="${QF_LOGO}" alt=""><table>${cols}<tbody>${head(1,1)}<tr style="height:${qh(12)}"><td colspan="9"></td></tr>
 ${info('ATTENTION TO:',esc(q.contact||''),'QUOTATION NO.:',esc(q.no||''),'L')}
 ${info('COMPANY NAME:',esc(q.customer||''),'DATE :',esc(dt),'L')}
@@ -2663,7 +2664,7 @@ ${tr1}
 <tr style="height:${qh(12)}"><td colspan="3" class="c b" style="${B2}">Buyer's confirmation of an order</td><td class="c b" style="${B2}">Issued by</td><td colspan="2" class="c b" style="${B2}">Reviewed by</td><td colspan="3" class="c b">Authorized by</td></tr>
 <tr style="height:${qh(30.75)}"><td colspan="3" style="${B2};border-top:2px solid #000"></td><td class="c" style="${B2};border-top:2px solid #000"><span class="sig" style="font-size:${qp(12)}">${esc(issued.split(' ')[0])}</span></td><td colspan="2" class="c" style="${B2};border-top:2px solid #000"><span class="sig" style="font-size:${qp(14)}">${esc(rev.split(' ')[0])}</span></td><td colspan="3" class="c" style="border-top:2px solid #000"><span class="sig" style="font-size:${qp(26)}">${esc(auth.split(' ')[0])}</span></td></tr>
 <tr style="height:${qh(13.5)}"><td colspan="3" style="${B2}">&nbsp;&nbsp;&nbsp;Name :</td><td class="c" style="${B2}">${issued?'('+esc(issued)+')':''}</td><td colspan="2" class="c" style="${B2}">${rev?'('+esc(rev)+')':''}</td><td colspan="3" class="c">${auth?'('+esc(auth)+')':''}</td></tr>
-<tr style="height:${qh(13.5)}"><td colspan="3" style="${B2}">&nbsp;&nbsp;&nbsp;Date :</td><td class="c" style="${B2}">${esc(q.issuedMobile?('Mobile : '+q.issuedMobile):(s.phone?'Mobile : '+String(s.phone).split(',')[0].trim():''))}</td><td colspan="2" class="c" style="${B2}">${esc(q.reviewedMobile||'')}</td><td colspan="3" class="c">${esc(q.authMobile||s.signerMobile||'')}</td></tr>
+<tr style="height:${qh(13.5)}"><td colspan="3" style="${B2}">&nbsp;&nbsp;&nbsp;Date :</td><td class="c" style="${B2}">${esc(mob(q.issuedMobile||String(s.phone||'').split(',')[0]))}</td><td colspan="2" class="c" style="${B2}">${esc(mob(q.reviewedMobile))}</td><td colspan="3" class="c">${esc(mob(q.authMobile||s.signerMobile))}</td></tr>
 <tr style="height:${qh(11)}"><td colspan="3" class="c" style="font-size:${qp(6)};padding:0;overflow:hidden;${B2}">Please sign to accept price, terms &amp; conditions</td><td style="${B2}"></td><td colspan="2" style="${B2}"></td><td colspan="3"></td></tr>
 </tbody></table></div>`;
   const page2=chunks.map((ch,ci)=>`<div class="pg"><img class="logo" src="${QF_LOGO}" alt=""><table>${cols}<tbody>${head(ci+2,0)}
