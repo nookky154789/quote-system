@@ -2594,7 +2594,7 @@ const QF_CSS=`@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght
 .qf .c{text-align:center}.qf .r{text-align:right}.qf .b{font-weight:700}.qf .bt{border-top:1px solid #000!important}.qf .bb{border-bottom:1px solid #000!important}.qf .bm{border-top:2px solid #000!important}
 .qf .nw{white-space:normal;line-height:1.05}.qf .logo{position:absolute;right:0;top:${qp(5)};width:42mm;height:auto}
 .qf .sig{font-family:'Script MT Bold','Forte','Vladimir Script','Charmonman','Brush Script MT',cursive;font-weight:700;line-height:1.3}
-.sheet .qf .pg{margin-bottom:24px;padding-bottom:12px;border-bottom:1px dashed #aaa}.sheet .qf{zoom:1.5}`;
+.sheet .qf .pg{margin-bottom:18px;padding:3mm 3mm 6mm;border:1px solid #bbb;background:#fff;aspect-ratio:195/290;box-shadow:0 1px 4px rgba(0,0,0,.15)}.sheet .qf{zoom:1.5}`;
 function qfFmt(v,d2){ const x=num(v); if(!x) return '-'; return d2||x%1?n2(x):n0(x); }
 function quoteDocHtml(q,withCss=true){
   const c=quoteCalc(q), s=S.settings||{};
@@ -2617,7 +2617,7 @@ function quoteDocHtml(q,withCss=true){
   [rows,rowsB].forEach(a=>{ while(a.length&&a[a.length-1].blank) a.pop(); });
   const CAP1=29, CAP2=53;
   const p1rows=rows.slice(0,CAP1), rest=[...rows.slice(CAP1),...(rows.length>CAP1&&rowsB.length?[{blank:1}]:[]),...rowsB];
-  const pages=rest.length?2:1;
+  const chunks=[]; for(let i=0;i<rest.length;i+=CAP2) chunks.push(rest.slice(i,i+CAP2)); const pages=1+chunks.length;
   const rowTr=(r,h,p2)=>{
     if(r.blank) return `<tr style="height:${qh(h)}"><td colspan="9"></td></tr>`;
     const bd=r.b?' b':'';
@@ -2666,10 +2666,10 @@ ${tr1}
 <tr style="height:${qh(13.5)}"><td colspan="3" style="${B2}">&nbsp;&nbsp;&nbsp;Date :</td><td class="c" style="${B2}">${esc(q.issuedMobile?('Mobile : '+q.issuedMobile):(s.phone?'Mobile : '+String(s.phone).split(',')[0].trim():''))}</td><td colspan="2" class="c" style="${B2}">${esc(q.reviewedMobile||'')}</td><td colspan="3" class="c">${esc(q.authMobile||s.signerMobile||'')}</td></tr>
 <tr style="height:${qh(11)}"><td colspan="3" class="c" style="font-size:${qp(6)};padding:0;overflow:hidden;${B2}">Please sign to accept price, terms &amp; conditions</td><td style="${B2}"></td><td colspan="2" style="${B2}"></td><td colspan="3"></td></tr>
 </tbody></table></div>`;
-  const page2=rest.length?`<div class="pg"><img class="logo" src="${QF_LOGO}" alt=""><table>${cols}<tbody>${head(2,0)}
+  const page2=chunks.map((ch,ci)=>`<div class="pg"><img class="logo" src="${QF_LOGO}" alt=""><table>${cols}<tbody>${head(ci+2,0)}
 <tr style="height:${qh(15)}"><td colspan="3"></td><td colspan="5" class="r" style="font-style:italic">THE ATTACHMENT SHEET (S) FOR OUR QUOTATION NUMBER</td><td class="r" style="font-style:italic">${esc(q.no||'')}</td></tr>
 <tr style="height:${qh(22.25)}"><td class="c b bb bt nw">NO.<br>ลำดับ</td><td colspan="8" class="c b bb bt nw">DESCRIPTION<br>รายการ</td></tr>
-${rowTr({blank:1},13.25)}${rest.slice(0,CAP2).map(r=>rowTr(r,13.25,1)).join('')}</tbody></table></div>`:'';
+${rowTr({blank:1},13.25)}${ch.map(r=>rowTr(r,13.25,1)).join('')}</tbody></table></div>`).join('');
   return `${withCss?`<style>${QF_CSS}</style>`:''}<div class="qf">${page1}${page2}</div>`;
 }
 function quoteFile(q){
