@@ -2434,6 +2434,7 @@ function bomModal(src,isNew){
     h('button',{class:'btn',title:'ตั้งสถานะสั่งของทุกบรรทัดตามสต๊อกปัจจุบัน',onclick:()=>{ const c=bomCalc(d), u=c.units||1; let n=0; d.lines.forEach((l,i)=>{ const b=bomAutoBucket(l,(c.lines[i]&&c.lines[i].q||0)*u); if((+l.bucket||1)!==b){ l.bucket=b; n++; } }); drawRows(); toast(n?`ตั้งสถานะตามสต๊อก ${n} บรรทัด`:'สถานะตรงกับสต๊อกอยู่แล้ว'); }},'ตั้งสถานะตามสต๊อก'),
     h('button',{class:'btn',onclick:bomHelp},'วิธีคิด'),
     canEdit('estimates')?h('button',{class:'btn',onclick:()=>bomToEstimate(d)},'ส่งเข้าประมาณราคา'):null,
+    convBtn('bom',()=>d),
     canEdit('ja')?h('button',{class:'btn primary',onclick:()=>bomToJa(d)},'มอบหมายงาน (จาก BOM)'):null,
     bomCanMake()?h('button',{class:'btn primary',onclick:()=>bomMake(d)},'สร้างใบงาน'):null,
     h('button',{class:'btn primary',onclick:save},'บันทึก')]);
@@ -2554,6 +2555,7 @@ function estimateModal(src){
     !isNew&&h('button',{class:'btn danger',onclick:async()=>{ if(!await ask('ลบใบประมาณราคานี้?')) return; if(await del('estimates',d.id)){closeModal();} }},'ลบ'),
     h('button',{class:'btn',onclick:closeModal},'ปิด'),
     h('button',{class:'btn',onclick:async()=>{ if(await save()){ toast('บันทึกแล้ว'); closeModal(); } }},'บันทึก'),
+    convBtn('est',()=>d),
     h('button',{class:'btn',onclick:async()=>{
       if(!d.lines.length){ toast('ยังไม่มีรายการวัสดุ'); return; }
       if(!(await save())) return;
@@ -2573,6 +2575,73 @@ function estimateModal(src){
     }},'สร้างใบเสนอราคา (แสดงเฉพาะราคารวม)')]);
   modalExport(()=>tEst(d));
 }
+
+/* ---------- ย้าย/แปลงเอกสารข้ามชนิด (BOM ⇄ ประมาณราคา ⇄ ใบเสนอราคา ⇄ ใบสั่งซื้อ) ---------- */
+const CV_KIND={bom:['🛠️','BOM','boms'],est:['🧮','ใบประมาณราคา','estimates'],quote:['📄','ใบเสนอราคา','quotes'],po:['🛒','ใบสั่งซื้อ','po']};
+const cvItem=(code,id)=>(id&&S.items.find(i=>i.id===id))||(code?S.items.find(i=>String(i.code||'').toLowerCase()===String(code).toLowerCase()):null)||null;
+/* แปลงเป็นรูปกลาง: {title,customer,job,ref,lines:[{group,name,code,unit,qty,cost,sell,itemId}]} */
+function cvToNeutral(kind,d){
+  const n={title:'',customer:'',job:'',ref:'',lines:[]};
+  if(kind==='bom'){
+    const c=bomCalc(d); n.title=d.title||''; n.customer=d.customer||''; n.job=d.job||''; n.ref='BOM '+(d.title||'');
+    (d.lines||[]).forEach((l,i)=>{ const k=c.lines[i]; const it=cvItem(l.code,l.itemId); n.lines.push({group:l.group||'',name:[l.part,l.name].filter(Boolean).join(' ')||'-',code:l.code||'',unit:l.size||'',qty:+(k.q*(c.units||1)).toFixed(4),cost:k.p,itemId:it?it.id:'',sup:l.supplier||''}); });
+  } else if(kind==='est'){
+    const c=estCalc(d), f=c.material>0?c.price/c.material:1; n.title=d.project||''; n.customer=d.customer||''; n.ref='ประมาณราคา '+(d.no||'');
+    (d.lines||[]).forEach(l=>{ const it=cvItem('',l.itemId); n.lines.push({group:'',name:l.name,code:it?it.code||'':'',unit:l.unit||'',qty:num(l.qty),cost:num(l.cost),sell:Math.round(num(l.cost)*f*100)/100,itemId:l.itemId||''}); });
+  } else if(kind==='quote'){
+    n.title=d.project||''; n.customer=d.customer||''; n.ref='ใบเสนอราคา '+(d.no||'');
+    (d.lines||[]).forEach(l=>{ const subs=String(l.sub||'').split('\n').map(x=>x.trim()).filter(Boolean);
+      if(subs.length){ subs.forEach((t,i)=>{ t=t.replace(/^\*/,'').trim(); const p=t.split('|').map(x=>x.trim()); n.lines.push({group:l.desc||'',name:p[0].replace(/^-\s*/,''),code:'',unit:p[1]||'',qty:num(p[2])||1,cost:0,sell:i===0?(num(l.qty||1)*num(l.price))/(num(p[2])||1):0}); }); }
+      else n.lines.push({group:'',name:l.desc,code:'',unit:l.unit||'',qty:num(l.qty),cost:0,sell:num(l.price)}); });
+  } else if(kind==='po'){
+    n.title=d.job||''; n.ref='ใบสั่งซื้อ '+(d.no||'');
+    (d.lines||[]).forEach(l=>n.lines.push({group:'',name:l.name,code:l.code||'',unit:l.unit||'',qty:num(l.qty),cost:num(l.price),itemId:l.itemId||'',sup:l.sup||''}));
+  }
+  return n;
+}
+const cvCost=l=>num(l.cost)||num(l.sell)||0;
+const cvSell=l=>l.sell!=null?l.sell:Math.round(sellPrice(num(l.cost),S.settings.marginDefault)*100)/100;
+function cvFromNeutral(kind,n){
+  const note='ย้ายมาจาก '+n.ref;
+  if(kind==='quote'){
+    const lines=[]; const groups=[]; n.lines.forEach(l=>{ if(l.group){ let g=groups.find(x=>x.name===l.group); if(!g){ g={name:l.group,items:[]}; groups.push(g); lines.push({g}); } g.items.push(l); } else lines.push({l}); });
+    const ql=lines.map(x=>{ if(x.g){ const tot=x.g.items.reduce((a,l)=>a+num(l.qty)*cvSell(l),0); return {desc:x.g.name,qty:1,unit:'ชุด',price:Math.round(tot*100)/100,sub:x.g.items.map(l=>(l.name||'')+'|'+(l.unit||'')+'|'+n0(l.qty)).join('\n'),att:false}; }
+      const l=x.l; return {desc:l.name,qty:num(l.qty),unit:l.unit,price:cvSell(l),sub:'',att:false}; });
+    return {id:uid(),no:nextNo(S.settings.qPrefix,S.quotes),date:today(),validDays:num(S.settings.validDays)||30,customer:n.customer,contact:'',address:'',project:n.title,lines:ql,discount:0,vatOn:true,terms:S.settings.terms,note,status:'draft'};
+  }
+  if(kind==='est'){
+    return {id:uid(),_new:true,no:nextNo(S.settings.ePrefix,S.estimates),date:today(),project:n.title,customer:n.customer,lines:n.lines.filter(l=>num(l.qty)>0).map(l=>({itemId:l.itemId||undefined,name:(l.group?l.group+' · ':'')+l.name,unit:l.unit||'',qty:num(l.qty),cost:cvCost(l)})),labor:0,overheadPct:5,marginPct:num(S.settings.marginDefault)||30,note,status:'draft'};
+  }
+  if(kind==='bom'){
+    const b=bomBlank(); b.title=n.title||'ย้ายมา'; b.customer=n.customer||''; b.job=n.job||''; b.units=1; b.reserve=0; b.params=[]; b.note=note;
+    n.lines.forEach(l=>{ b.lines.push({ref:bomNextRef(b),group:l.group||'ชุดที่ 1',part:'',name:l.name,code:l.code||'',size:l.unit||'',qty:num(l.qty)||1,price:cvCost(l),bucket:bomAutoBucket({code:l.code||'',name:l.name},num(l.qty)||1)||3,supplier:l.sup||'',remark:''}); });
+    return b;
+  }
+  if(kind==='po'){
+    const pre=S.settings.poPrefix||'PO';
+    return {id:uid(),no:nextNo(pre,S.po),date:today(),supplier:'',status:'draft',job:n.title||'',note,lines:n.lines.filter(l=>num(l.qty)>0).map(l=>({k:uid(),itemId:l.itemId||'',free:!l.itemId,code:l.code||'',name:l.name,unit:l.unit||'',qty:num(l.qty),price:cvCost(l),recv:0,sup:l.sup||''}))};
+  }
+}
+function convertDoc(from,d,to,removeSrc){
+  const col=CV_KIND[to][2];
+  if(!canEdit(col)){ toast('ไม่มีสิทธิ์สร้าง'+CV_KIND[to][1]); return; }
+  const n=cvToNeutral(from,d); if(!n.lines.length){ toast('ไม่มีรายการให้ย้าย'); return; }
+  const doc=cvFromNeutral(to,n); if(!doc) return;
+  const open=()=>{ closeModal(); view=col; render();
+    if(to==='quote') quoteModal(doc); else if(to==='est') estimateModal(doc); else if(to==='bom') bomModal(doc,true); else poModal(doc); };
+  (async()=>{
+    if(removeSrc&&d.id&&CV_KIND[from]&&S[CV_KIND[from][2]].some(x=>x.id===d.id)){ if(!await ask('ลบ'+CV_KIND[from][1]+'ต้นฉบับหลังย้าย?')) return; await del(CV_KIND[from][2],d.id); }
+    open(); toast('แปลงเป็น'+CV_KIND[to][1]+'แล้ว ตรวจสอบแล้วกดบันทึก'); })();
+}
+function convertModal(from,getDoc){
+  const d=getDoc(); let target=null; const rm=h('input',{type:'checkbox',id:'cv_rm',style:'width:auto'});
+  const opts=Object.keys(CV_KIND).filter(k=>k!==from);
+  const box=h('div',null,h('p',{class:'hint'},'เลือกเอกสารที่จะแปลงไป ระบบสร้างฉบับใหม่ตามฟอร์มของปลายทาง (ยังไม่บันทึกจนกว่าจะกดบันทึก) ต้นฉบับยังอยู่ ยกเว้นติ๊กลบ'),
+    h('div',{style:'display:grid;gap:8px;margin:10px 0'},...opts.map(k=>h('button',{class:'btn',style:'text-align:left;padding:12px 14px;font-size:15px',disabled:!canEdit(CV_KIND[k][2]),onclick:()=>convertDoc(from,d,k,rm.checked)},CV_KIND[k][0]+'  ย้ายไปเป็น '+CV_KIND[k][1]))),
+    h('label',{for:'cv_rm',style:'display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px'},rm,'ลบต้นฉบับหลังย้าย (จะถามยืนยันอีกครั้ง)'));
+  openModal('ย้ายไปเป็นเอกสารอื่น',box,[h('button',{class:'btn',onclick:closeModal},'ยกเลิก')]);
+}
+const convBtn=(from,getDoc)=>h('button',{class:'btn',title:'แปลงเป็น BOM / ประมาณราคา / ใบเสนอราคา / ใบสั่งซื้อ',onclick:()=>convertModal(from,getDoc)},'↪ ย้ายไปเป็น…');
 
 /* ---------- Quotes ---------- */
 const qStatus={draft:['ร่าง','mute'],sent:['ส่งแล้ว','warn'],won:['ได้งาน','good'],lost:['ไม่ได้งาน','bad']};
@@ -2743,6 +2812,7 @@ function quoteModal(src){
     !isNew&&h('button',{class:'btn danger',onclick:async()=>{ if(!await ask('ลบใบเสนอราคานี้?')) return; if(await del('quotes',d.id)) closeModal(); }},'ลบ'),
     !isNew&&h('button',{class:'btn',onclick:()=>{ const c=clean(); c.no=nextNo(S.settings.qPrefix,S.quotes); c.status='draft'; c.date=today(); put('quotes',uid(),c); closeModal(); toast('คัดลอกเป็น '+c.no); }},'คัดลอกเป็นฉบับใหม่'),
     h('button',{class:'btn',onclick:closeModal},'ปิด'),
+    convBtn('quote',()=>clean()),
     h('button',{class:'btn',onclick:async()=>{ if(!d.lines.length){toast('ยังไม่มีรายการ');return;} if(await put('quotes',d.id,clean())) preview(); }},'บันทึกและดูตัวอย่าง'),
     h('button',{class:'btn primary',onclick:async()=>{ if(!d.lines.length){toast('ยังไม่มีรายการ');return;} if(await put('quotes',d.id,clean())){ toast('บันทึกแล้ว'); closeModal(); } }},'บันทึก')]);
   modalExport(()=>tQuote(clean()));
@@ -3466,6 +3536,7 @@ function poModal(src){
       const rec={...base,no,supplier:k,lines:ls,status:n===0?d.status:'draft'}; if(n>0||!(prev&&prev.appr)) delete rec.appr; else rec.appr=prev.appr;
       if(await put('po',id,rec)){ all.push({...rec,id}); made.push(no); if(n>0||isNew) purchNotify('po',id); } }
     closeModal(); toast('แยกเป็น '+made.length+' ใบ: '+made.join(', ')); }
+  foot.push(convBtn('po',()=>d));
   if(ed) foot.push(h('button',{class:'btn primary',onclick:()=>saveDoc(false)},'บันทึก'));
   openModal((isNew?'ใบสั่งซื้อใหม่':'ใบสั่งซื้อ '+d.no),body,foot); modalExport(()=>tPo(d));
 }
