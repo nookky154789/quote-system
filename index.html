@@ -2643,7 +2643,7 @@ ${info('ATTENTION TO:',esc(q.contact||''),'QUOTATION NO.:',esc(q.no||''),'L')}
 ${info('COMPANY NAME:',esc(q.customer||''),'DATE :',esc(dt),'L')}
 ${info('COMPANY ADDRESS:',esc(String(q.address||'').replace(/\n/g,' ')),'QUOTED BY :',esc(q.quotedBy||issued),'LT')}
 ${info('','','MOBILE :',esc(q.mobile||''),'')}
-${info('TELEPHONE NO.:',esc(q.customerTel||''),'EMAIL :',esc(s.email||''),'')}
+${info('TELEPHONE NO.:',esc(q.customerTel||''),'EMAIL :',esc(q.email||s.email||''),'')}
 <tr style="height:${qh(24)}"><td class="c b bm bb nw">NO.<br>ลำดับ</td><td colspan="3" class="c b bm bb nw">DESCRIPTION<br>รายการ</td><td class="c b bm bb nw">UOM<br>หน่วย</td><td class="c b bm bb nw">QUANTITY<br>จำนวน</td><td class="c b bm bb nw">UNIT PRICE<br>ราคาต่อหน่วย</td><td class="c b bm bb nw">DISCOUNT<br>ส่วนลด %</td><td class="c b bm bb nw">AMOUNT<br>ราคารวม</td></tr>
 <tr style="height:${qh(14)}"><td colspan="6"></td><td class="c" style="font-size:${qp(10)}">Ex-work</td><td></td><td class="c" style="font-size:${qp(10)}">THB</td></tr>
 ${tr1}
@@ -2718,7 +2718,7 @@ function quoteModal(src){
     h('div',{class:'grid g4'},mk('no','เลขที่'),mk('date','วันที่','date'),mk('validDays','ยืนราคา (วัน)','number'),h('div',{class:'field'},h('label',{for:'q_status'},'สถานะ'),status)),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('customer','ลูกค้า'),mk('contact','ผู้ติดต่อ'),mk('project','เรื่อง / ชื่องาน')),
     h('div',{style:'margin-top:10px'},mk('address','ที่อยู่ลูกค้า','text',true)),
-    h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile')),
+    h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile'),mk('email','Email')),
     h('div',{class:'grid g4',style:'margin-top:10px'},mk('issuedBy','Issued by (ผู้ออก)'),mk('issuedMobile','เบอร์ผู้ออก'),mk('reviewedBy','Reviewed by (ผู้ตรวจ)'),mk('reviewedMobile','เบอร์ผู้ตรวจ')),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('authBy','Authorized by (ผู้อนุมัติ) — ว่างไว้ = ใช้ชื่อจากหน้าตั้งค่า'),mk('authMobile','เบอร์ผู้อนุมัติ')),
     h('h2',{style:'margin-top:16px'},'รายการ'),
