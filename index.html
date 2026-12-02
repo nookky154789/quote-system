@@ -1742,9 +1742,23 @@ async function exportAs(kind,t){
   else if(kind==='csv') await saveFile(base+'.csv',tableCsv(t));
   else await pdfSave(t.html||tableHtml(t),base,t.html?!!t.landscape:t.head.length>6);
 }
+function previewDoc(getT){
+  const t=getT(); if(!t||(!t.html&&!(t.rows&&t.rows.length))){ toast('ไม่มีข้อมูลให้ดูตัวอย่าง'); return; }
+  const html=t.html||tableHtml(t), base=String(t.name||t.title||'export').replace(/[\\/:*?"<>|]/g,'_'), land=t.html?!!t.landscape:(t.head||[]).length>6;
+  const bg=h('div',{class:'modal-bg',style:'z-index:80;align-items:center'});
+  const done=()=>{ bg.remove(); document.removeEventListener('keydown',esc,true); };
+  const esc=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(); } };
+  document.addEventListener('keydown',esc,true);
+  const fr=h('iframe',{title:'ตัวอย่าง PDF',style:'width:100%;height:100%;border:0;background:#fff;border-radius:8px'}); fr.srcdoc=html;
+  bg.append(h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'ตัวอย่าง PDF',style:'width:min(960px,100%);height:min(92vh,1100px);display:flex;flex-direction:column'},
+    h('header',null,h('h2',{style:'margin:0'},'ตัวอย่าง PDF — '+(t.title||t.name||'')),h('button',{class:'btn small',onclick:done,'aria-label':'ปิด'},'ปิด')),
+    h('div',{style:'flex:1;min-height:0;padding:0 4px'},fr),
+    h('footer',null,h('button',{class:'btn',onclick:done},'ปิด'),h('button',{class:'btn primary',onclick:()=>pdfSave(html,base,land)},'พิมพ์ / บันทึกเป็น PDF'))));
+  document.body.append(bg);
+}
 function exportBtns(getT){
   const mk=(k,l)=>h('button',{class:'btn small',title:'ส่งออกเป็น '+l,onclick:async()=>{ const t=getT(); if(!t||(!t.html&&!t.rows.length)){ toast('ไม่มีข้อมูลให้ส่งออก'); return; } await exportAs(k,t); }},l);
-  return h('span',{style:'display:inline-flex;gap:4px;align-items:center;margin-right:auto'},h('span',{class:'hint'},'ส่งออก:'),mk('xlsx','Excel'),mk('csv','CSV'),mk('pdf','PDF'));
+  return h('span',{style:'display:inline-flex;gap:4px;align-items:center;margin-right:auto'},h('button',{class:'btn small primary',title:'ดูตัวอย่างเอกสารก่อนพิมพ์',onclick:()=>previewDoc(getT)},'👁 ตัวอย่าง'),h('span',{class:'hint'},'ส่งออก:'),mk('xlsx','Excel'),mk('csv','CSV'),mk('pdf','PDF'));
 }
 function modalExport(getT){ const f=document.querySelector('#layer .modal footer'); if(f) f.prepend(exportBtns(getT)); }
 
@@ -3196,6 +3210,7 @@ function withdrawModal(init){
       closeModal(); toast('บันทึกใบเบิก '+rec.no+(nsN?' (มี '+nsN+' รายการไม่มีในสต็อก ไม่ตัดสต๊อก)':' และตัดสต๊อกแล้ว'));
       withdrawView(S.withdrawals.find(x=>x.id===wid)||{...rec,id:wid});
     }},'บันทึกใบเบิก')]);
+  modalExport(()=>tWd({...d,no:d.no||'(ฉบับร่าง)'}));
 }
 
 /* ===== v2: คลังสินค้ารายคลัง / ใบสั่งซื้อ / ตรวจนับ / รายงาน / Audit / สแกน / บันทึก JA / LINE ===== */
