@@ -2653,7 +2653,7 @@ ${tr1}
 <tr style="height:${qh(14)}"><td colspan="6"></td><td colspan="2" class="r b">SUB-TOTAL (ราคาทั้งสิ้น)</td><td class="r b" style="border-bottom:3px double #000">${qfFmt(c.total,1)}</td></tr>
 <tr style="height:${qh(14)}"><td colspan="9"></td></tr>
 <tr style="height:${qh(14)}"><td></td><td colspan="2" class="b">&nbsp;- PAYMENT TERMS:</td><td>1st PAYMENT :</td><td colspan="5">${esc(terms[0]||'')}</td></tr>
-<tr style="height:${qh(14)}"><td></td><td colspan="3">&nbsp;&nbsp;&nbsp;&nbsp;(การชำระเงิน)</td><td colspan="5">${esc(terms.slice(1).join('  '))}</td></tr>
+<tr style="height:${qh(14)}"><td></td><td colspan="3">&nbsp;&nbsp;&nbsp;&nbsp;(การชำระเงิน)</td><td colspan="5">${esc(terms[1]||'')}</td></tr>${terms.length>2?terms.slice(2).map(x=>`<tr style="height:${qh(14)}"><td colspan="4"></td><td colspan="5">${esc(x)}</td></tr>`).join(''):''}
 <tr style="height:${qh(14)}"><td colspan="9"></td></tr>
 <tr style="height:${qh(14)}"><td></td><td colspan="2" class="b">&nbsp;- DELIVERY LEADTIME :</td><td colspan="6">${esc(q.delivery||'')}</td></tr>
 <tr style="height:${qh(14)}"><td></td><td colspan="8">&nbsp;&nbsp;&nbsp;&nbsp;(ระยะเวลาส่งของ)</td></tr>
@@ -2716,7 +2716,7 @@ function quoteModal(src){
     h('div',{class:'grid g4'},mk('no','เลขที่'),mk('date','วันที่','date'),mk('validDays','ยืนราคา (วัน)','number'),h('div',{class:'field'},h('label',{for:'q_status'},'สถานะ'),status)),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('customer','ลูกค้า'),mk('contact','ผู้ติดต่อ'),mk('project','เรื่อง / ชื่องาน')),
     h('div',{style:'margin-top:10px'},mk('address','ที่อยู่ลูกค้า','text',true)),
-    h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile'),mk('delivery','ระยะเวลาส่งของ')),
+    h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile')),
     h('div',{class:'grid g4',style:'margin-top:10px'},mk('issuedBy','Issued by (ผู้ออก)'),mk('issuedMobile','เบอร์ผู้ออก'),mk('reviewedBy','Reviewed by (ผู้ตรวจ)'),mk('reviewedMobile','เบอร์ผู้ตรวจ')),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('authBy','Authorized by (ผู้อนุมัติ) — ว่างไว้ = ใช้ชื่อจากหน้าตั้งค่า'),mk('authMobile','เบอร์ผู้อนุมัติ')),
     h('h2',{style:'margin-top:16px'},'รายการ'),
@@ -2728,7 +2728,7 @@ function quoteModal(src){
       h('div',{style:'min-width:240px'},itemPicker(it=>{ d.lines.push({desc:it.name,qty:1,unit:it.unit,price:Math.round(sellPrice(num(it.cost)||minPrice(it),S.settings.marginDefault)*100)/100}); drawLines(); drawSum(); toast('ราคาขาย = ต้นทุน '+(S.settings.priceMode==='multiply'?'× ':'÷ ')+(S.settings.priceMode==='multiply'?(1+num(S.settings.marginDefault)/100).toFixed(4):(1-num(S.settings.marginDefault)/100).toFixed(4))+' (กำไร '+num(S.settings.marginDefault)+'%) ปรับได้'); })),
       h('button',{class:'btn small',onclick:()=>{ d.lines.push({desc:'',qty:1,unit:'งาน',price:0}); drawLines(); }},'เพิ่มบรรทัดเอง')),
     h('div',{style:'margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start'},
-      h('div',{style:'flex:1;min-width:240px'},mk('terms','เงื่อนไขการชำระเงิน (PAYMENT TERMS)','text',true),h('div',{style:'margin-top:10px'},mk('note','หมายเหตุ','text',true))),
+      h('div',{style:'flex:1;min-width:240px'},h('h2',{style:'margin:0 0 6px'},'เงื่อนไข (แสดงท้ายหน้า 1)'),mk('terms','การชำระเงิน — PAYMENT TERMS (พิมพ์ 1 บรรทัดต่อ 1 งวด เช่น 50% เมื่อได้รับใบสั่งซื้อ)','text',true),h('div',{style:'margin-top:10px'},mk('delivery','ระยะเวลาส่งของ — DELIVERY LEADTIME (เช่น ประมาณ 30-60 วันหลังได้รับใบสั่งซื้อ)')),h('div',{style:'margin-top:10px'},mk('note','หมายเหตุ','text',true))),
       h('div',{style:'flex:0 1 360px;width:100%'},mk('discount','ส่วนลด (บาท)','number'),h('div',{style:'margin:8px 0;display:flex;align-items:center;gap:8px'},vat,h('label',{for:'q_vat',style:'margin:0;color:var(--ink)'},'คิด VAT')),sumBox)));
   const clean=()=>{ const r=strip(d); r.lines=r.lines.map(l=>({desc:l.desc,qty:num(l.qty),unit:l.unit,price:num(l.price),sub:l.sub||'',att:!!l.att})); return r; };
   const preview=()=>{
