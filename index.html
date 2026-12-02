@@ -2585,38 +2585,65 @@ function vQuotes(){
     list.map(q=>{const st=qStatus[q.status||'draft']; return h('tr',null,h('td',{class:'mono'},q.no),h('td',null,thDate(q.date)),h('td',null,q.customer||'-'),h('td',null,q.project||'-'),h('td',{class:'num'},n2(quoteCalc(q).total)),h('td',null,h('span',{class:'pill '+st[1]},st[0])),h('td',null,h('button',{class:'btn small',onclick:()=>quoteModal(q)},'เปิด')));}))));
   return el;
 }
-function quoteDocHtml(q){
-  const c=quoteCalc(q), s=S.settings;
-  const lump=!!q.lumpMode;
-  const rows=(q.lines||[]).map((l,i)=>`<tr><td style="text-align:center">${i+1}</td><td>${esc(l.desc)}</td><td style="text-align:right">${n0(l.qty)}</td><td style="text-align:center">${esc(l.unit)}</td>${lump?'':`<td style="text-align:right">${n2(l.price)}</td><td style="text-align:right">${n2(num(l.qty)*num(l.price))}</td>`}</tr>`).join('');
-  const valid=q.date?(()=>{const d=new Date(q.date); d.setDate(d.getDate()+num(q.validDays)); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})():'';
-  return `<div class="top" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
-  <div><div style="font-size:18px;font-weight:700">${esc(s.company)}</div><div>${esc(s.address).replace(/\n/g,'<br>')}</div><div>${s.phone?'โทร '+esc(s.phone):''} ${s.taxId?' เลขประจำตัวผู้เสียภาษี '+esc(s.taxId):''}</div></div>
-  <div style="text-align:right"><div style="font-size:20px;font-weight:700">ใบเสนอราคา</div><div>QUOTATION</div><div>เลขที่ ${esc(q.no)}</div><div>วันที่ ${thDate(q.date)}</div><div>ยืนราคาถึง ${thDate(valid)}</div></div></div>
-  <hr style="margin:14px 0;border:0;border-top:1px solid #999">
-  <div><b>เรียน</b> ${esc(q.customer)} ${q.contact?'(ผู้ติดต่อ '+esc(q.contact)+')':''}<br>${esc(q.address).replace(/\n/g,'<br>')}${q.project?'<br><b>เรื่อง</b> '+esc(q.project):''}</div>
-  <table style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="width:44px">ลำดับ</th><th>รายการ</th><th style="width:70px">จำนวน</th><th style="width:60px">หน่วย</th>${lump?'':'<th style="width:110px">ราคา/หน่วย</th><th style="width:120px">จำนวนเงิน</th>'}</tr></thead><tbody>${rows}</tbody></table>
-  <table style="margin:10px 0 0 auto;border-collapse:collapse;width:300px">
-   <tr><td>${lump?'ราคารวมทั้งงาน':'รวมเป็นเงิน'}</td><td style="text-align:right">${n2(c.sub)}</td></tr>
-   ${c.disc?`<tr><td>ส่วนลด</td><td style="text-align:right">-${n2(c.disc)}</td></tr>`:''}
-   <tr><td>ยอดหลังหักส่วนลด</td><td style="text-align:right">${n2(c.net)}</td></tr>
-   ${c.vatRate?`<tr><td>ภาษีมูลค่าเพิ่ม ${n0(c.vatRate)}%</td><td style="text-align:right">${n2(c.vat)}</td></tr>`:''}
-   <tr><td><b>รวมทั้งสิ้น</b></td><td style="text-align:right"><b>${n2(c.total)}</b></td></tr></table>
-  <div style="margin-top:8px">(${bahtText(c.total)})</div>
-  ${q.terms?`<div style="margin-top:14px"><b>เงื่อนไข</b><br>${esc(q.terms).replace(/\n/g,'<br>')}</div>`:''}
-  ${q.note?`<div style="margin-top:8px">${esc(q.note).replace(/\n/g,'<br>')}</div>`:''}
-  <div style="display:flex;justify-content:space-between;margin-top:46px;gap:20px"><div style="text-align:center;width:46%">ลงชื่อ ................................<br>ผู้สั่งซื้อ / ลูกค้า</div><div style="text-align:center;width:46%">ลงชื่อ ................................<br>${esc(s.signer||'ผู้เสนอราคา')}</div></div>`;
+const QF_LOGO='data:image/png;base64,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';
+const QF_CSS=`.qf{font-family:'Century Gothic','Sarabun','IBM Plex Sans Thai',sans-serif;font-size:8pt;color:#000;line-height:1.35}
+.qf *{box-sizing:border-box}.qf .pg{width:100%;min-height:281mm;display:flex;flex-direction:column;page-break-after:always;break-after:page;padding:2mm 0}.qf .pg:last-child{page-break-after:auto;break-after:auto}
+.qf .hd{display:flex;justify-content:space-between;align-items:flex-start}.qf .hd .co{font-size:18pt;font-weight:700;line-height:1.2}.qf .hd img{height:11mm;margin-top:1mm}
+.qf .pn{text-align:right;margin:1mm 0 0}.qf .tt{text-align:center;font-size:14pt;font-weight:700;margin:1mm 0 3mm}
+.qf .info{display:grid;grid-template-columns:1fr 1fr;column-gap:4mm}.qf .info div.r{display:flex;border-bottom:1px solid #000;min-height:5.2mm;align-items:flex-end;gap:2mm;padding-bottom:.4mm}.qf .info b{white-space:nowrap}
+.qf table.it{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1mm}.qf table.it th{font-weight:700;text-align:center;border-top:2px solid #000;border-bottom:1px solid #000;padding:1mm 1mm;font-size:8pt}
+.qf table.it td{padding:.35mm 1.5mm;vertical-align:top;border:0}.qf .nm{text-align:right;white-space:nowrap}.qf .ct{text-align:center}.qf .bd{font-weight:700}
+.qf .grow{flex:1}.qf .tot{margin:3mm 0 0 auto;width:52%;border-top:1px solid #000}.qf .tot div{display:flex;justify-content:space-between;padding:.4mm 1mm;text-align:right}.qf .tot div span:first-child{flex:1;padding-right:3mm}.qf .tot div span:last-child{min-width:26mm}.qf .tot .u{border-bottom:1px solid #000}
+.qf .terms{margin:4mm 0 2mm;padding-left:8mm}.qf .terms .t{display:flex;gap:3mm;margin-bottom:2.2mm}.qf .terms .t>b{width:44mm;flex:none}.qf .terms small{display:block}
+.qf .sg{display:grid;grid-template-columns:2fr 1.5fr 1.5fr 2.2fr;border:2px solid #000;margin-top:2mm;text-align:center}.qf .sg>div{border-left:1px solid #000}.qf .sg>div:first-child{border-left:0}.qf .sg .h{font-weight:700;border-bottom:1px solid #000;padding:.6mm}.qf .sg .b{height:18mm;display:flex;align-items:center;justify-content:center}.qf .sg .s{height:7mm}.qf .sig{font-family:'Script MT Bold','Forte','Vladimir Script','Brush Script MT',cursive;font-size:17pt;font-weight:700}.qf .sg .f{padding:.5mm 1mm;font-size:7.5pt;min-height:4.4mm}.qf .sg .l{text-align:left;padding:0 1.5mm}
+.qf table{font-size:8pt}.qf th{background:none!important;color:#000!important}.sheet .qf{zoom:1.35}.sheet .qf .pg{min-height:0;margin-bottom:24px;padding-bottom:12px;border-bottom:1px dashed #aaa}.qf .att{display:flex;justify-content:space-between;font-style:italic;margin-top:1mm}`;
+function qfNo(v){ const x=num(v); return x? n2(x):'-'; }
+function quoteDocHtml(q,withCss=true){
+  const c=quoteCalc(q), s=S.settings||{};
+  const lump=!!q.lumpMode, lines=q.lines||[];
+  const dt=q.date?new Date(q.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
+  const me=(typeof CU!=='undefined'&&CU)?(CU.name||CU.username||''):'';
+  const issued=q.issuedBy||me, rev=q.reviewedBy||'', auth=s.signer||'';
+  const addr=String(s.address||'').replace(/\n/g,' ');
+  const contact=[s.phone?'Tel : '+s.phone:'',s.email?'E-mail : '+s.email:''].filter(Boolean).join('  ');
+  const rows1=lump?[{no:1,desc:q.project||'งานตามใบเสนอราคา',unit:'JOB',qty:1,price:num(q.lump),amt:num(q.lump)}]
+    :lines.map((l,i)=>({no:i+1,desc:l.desc,unit:l.unit,qty:l.qty,price:num(l.price),amt:num(l.qty)*num(l.price)}));
+  const tr1=rows1.map(r=>`<tr><td class="ct bd">${r.no}</td><td colspan="3" class="bd">${esc(r.desc)}</td><td class="ct">${esc(r.unit||'')}</td><td class="ct">${n0(r.qty)}</td><td class="nm">${qfNo(r.price)}</td><td></td><td class="nm">${qfNo(r.amt)}</td></tr>`).join('');
+  /* หน้า 2: ใบแนบรายละเอียด (โหมดปิดราคา = รายการทั้งหมด + ข้อความ detail ที่พิมพ์เพิ่ม) */
+  const det=[];
+  if(lump) lines.forEach(l=>det.push({d:l.desc,u:l.unit,q:l.qty}));
+  String(q.detail||'').split('\n').forEach(t=>{ if(!t.trim()){ det.push(null); return; } const p=t.split('|').map(x=>x.trim()); if(p.length>=3||(p.length===2)) det.push({d:p[0],u:p[1]||'',q:p[2]||''}); else det.push({h:p[0]}); });
+  const tr2=det.map(r=>r===null?'<tr><td colspan="9">&nbsp;</td></tr>':r.h!==undefined?`<tr><td></td><td colspan="8" class="bd">${esc(r.h)}</td></tr>`:`<tr><td></td><td colspan="3">${esc(r.d)}</td><td class="ct">${esc(r.u)}</td><td class="ct">${esc(r.q)}</td><td colspan="3"></td></tr>`).join('');
+  const cols='<colgroup><col style="width:6.8%"><col style="width:10.3%"><col style="width:13.9%"><col style="width:18.4%"><col style="width:6.8%"><col style="width:10.6%"><col style="width:10.5%"><col style="width:9%"><col style="width:13.7%"></colgroup>';
+  const head=(n,tot)=>`<div class="hd"><div><div class="co">${esc(s.company||'')}</div><div>${esc(addr)}</div><div>${esc(contact)}</div></div><img src="${QF_LOGO}" alt=""></div><div class="pn">PAGE NO. : ${n} of ${tot}</div><div class="tt">QUOTATION &nbsp;/ ORDER CONFIRMATION</div>`;
+  const pages=det.length?2:1;
+  const terms=String(q.terms||'').split('\n').filter(x=>x.trim());
+  const p1=`<div class="pg">${head(1,pages)}
+  <div class="info"><div><div class="r"><b>ATTENTION TO:</b><span>${esc(q.contact||'')}</span></div><div class="r"><b>COMPANY NAME:</b><span>${esc(q.customer||'')}</span></div><div class="r"><b>COMPANY ADDRESS:</b><span>${esc(String(q.address||'').replace(/\n/g,' '))}</span></div><div class="r"><b>TELEPHONE NO.:</b><span>${esc(q.customerTel||'')}</span></div></div>
+   <div><div class="r"><b>QUOTATION NO.:</b><span>${esc(q.no||'')}</span></div><div class="r"><b>DATE :</b><span>${esc(dt)}</span></div><div class="r"><b>QUOTED BY :</b><span>${esc(q.quotedBy||issued)}</span></div><div class="r"><b>MOBILE :</b><span>${esc(q.mobile||'')}</span></div><div class="r"><b>EMAIL :</b><span>${esc(s.email||'')}</span></div></div></div>
+  <table class="it">${cols}<thead><tr><th>NO.<br>ลำดับ</th><th colspan="3">DESCRIPTION<br>รายการ</th><th>UOM<br>หน่วย</th><th>QUANTITY<br>จำนวน</th><th>UNIT PRICE<br>ราคาต่อหน่วย</th><th>DISCOUNT<br>ส่วนลด %</th><th>AMOUNT<br>ราคารวม</th></tr></thead><tbody><tr><td colspan="6"></td><td class="ct" style="font-size:10pt">Ex-work</td><td></td><td class="ct" style="font-size:10pt">THB</td></tr>${tr1}</tbody></table>
+  <div class="grow"></div>
+  <div class="tot"><div class="bd"><span>SUB-TOTAL (ราคา)</span><span>${qfNo(c.sub)}</span></div><div><span>DISCOUNT (ส่วนลด)</span><span>${qfNo(c.disc)}</span></div><div class="bd"><span>AMOUNT (ราคาก่อน VAT)</span><span class="u">${qfNo(c.net)}</span></div><div><span>( ราคา VAT ${n0(c.vatRate)}%)</span><span>${qfNo(c.vat)}</span></div><div class="bd"><span>SUB-TOTAL (ราคาทั้งสิ้น)</span><span class="u">${qfNo(c.total)}</span></div></div>
+  <div style="text-align:right;margin-top:1mm">(${bahtText(c.total)})</div>
+  <div class="terms"><div class="t"><b>- PAYMENT TERMS:<small>&nbsp;&nbsp;&nbsp;(การชำระเงิน)</small></b><div>${terms.length?terms.map(esc).join('<br>'):''}</div></div>
+   <div class="t"><b>- DELIVERY LEADTIME :<small>&nbsp;&nbsp;&nbsp;(ระยะเวลาส่งของ)</small></b><div>${esc(q.delivery||'')}</div></div>
+   <div class="bd">- CANCELLATION CHARGE 50% OF PO PRICE</div>${q.note?`<div style="margin-top:2mm">${esc(q.note).replace(/\n/g,'<br>')}</div>`:''}</div>
+  <div class="sg"><div><div class="h">Buyer's confirmation of an order</div><div class="b"></div><div class="f l">Name :</div><div class="f l">Date :</div><div class="f" style="font-size:7pt">Please sign to accept price, terms &amp; conditions</div></div>
+   <div><div class="h">Issued by</div><div class="b"><span class="sig">${esc(issued.split(' ')[0])}</span></div><div class="f">${issued?'('+esc(issued)+')':''}</div><div class="f">${esc(q.issuedMobile||s.phone||'')}</div></div>
+   <div><div class="h">Reviewed by</div><div class="b"><span class="sig">${esc(rev.split(' ')[0])}</span></div><div class="f">${rev?'('+esc(rev)+')':''}</div><div class="f">${esc(q.reviewedMobile||'')}</div></div>
+   <div><div class="h">Authorized by</div><div class="b"><span class="sig" style="font-size:22pt">${esc(auth.split(' ')[0])}</span></div><div class="f">${auth?'('+esc(auth)+')':''}</div><div class="f">${esc(s.signerMobile||'')}</div></div></div></div>`;
+  const p2=det.length?`<div class="pg">${head(2,2)}<div class="att"><span></span><span>THE ATTACHMENT SHEET (S) FOR OUR QUOTATION NUMBER &nbsp;&nbsp;&nbsp;&nbsp; ${esc(q.no||'')}</span></div>
+  <table class="it">${cols}<thead><tr><th>NO.<br>ลำดับ</th><th colspan="3">DESCRIPTION<br>รายการ</th><th>UOM<br>หน่วย</th><th>QUANTITY<br>จำนวน</th><th colspan="3"></th></tr></thead><tbody>${tr2}</tbody></table></div>`:'';
+  return `${withCss?`<style>${QF_CSS}</style>`:''}<div class="qf">${p1}${p2}</div>`;
 }
 function quoteFile(q){
   return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(q.no)}</title><style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap');
-body{font:14px/1.5 'IBM Plex Sans Thai',sans-serif;color:#111;margin:0;padding:24px}
-.page{max-width:794px;margin:0 auto}
-th,td{border:1px solid #bbb;padding:5px 8px}th{background:#eef1f4}
-.top table td,table table td{border:0}
-@media print{body{padding:0}@page{size:A4;margin:14mm}}
-</style></head><body><div class="page">${quoteDocHtml(q)}</div></body></html>`;
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
+body{margin:0;padding:0}${QF_CSS}
+@media print{@page{size:A4;margin:8mm}}
+</style></head><body>${quoteDocHtml(q,false)}</body></html>`;
 }
+
 function quoteModal(src){
   const d = src ? JSON.parse(JSON.stringify(src)) : {id:uid(),no:nextNo(S.settings.qPrefix,S.quotes),date:today(),validDays:num(S.settings.validDays)||30,customer:'',contact:'',address:'',project:'',lines:[],discount:0,vatOn:true,terms:S.settings.terms,note:'',status:'draft'};
   const isNew=!src;
@@ -2654,6 +2681,8 @@ function quoteModal(src){
     h('div',{class:'grid g4'},mk('no','เลขที่'),mk('date','วันที่','date'),mk('validDays','ยืนราคา (วัน)','number'),h('div',{class:'field'},h('label',{for:'q_status'},'สถานะ'),status)),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('customer','ลูกค้า'),mk('contact','ผู้ติดต่อ'),mk('project','เรื่อง / ชื่องาน')),
     h('div',{style:'margin-top:10px'},mk('address','ที่อยู่ลูกค้า','text',true)),
+    h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile'),mk('delivery','ระยะเวลาส่งของ')),
+    h('div',{class:'grid g4',style:'margin-top:10px'},mk('issuedBy','Issued by (ผู้ออก)'),mk('issuedMobile','เบอร์ผู้ออก'),mk('reviewedBy','Reviewed by (ผู้ตรวจ)'),mk('reviewedMobile','เบอร์ผู้ตรวจ')),
     h('h2',{style:'margin-top:16px'},'รายการ'),
     h('div',{class:'bar'},lumpChk,h('label',{for:'q_lumpmode',style:'margin:0;color:var(--ink)'},'ปิดราคาแต่ละรายการ (แสดงเฉพาะราคารวม)'),
       h('button',{class:'btn small',onclick:()=>pickEstimate(e=>{ const q=estToQuote(e,!!d.lumpMode); d.lines=q.lines; if(!d.customer) d.customer=q.customer||''; if(!d.project) d.project=q.project||''; d.estimateId=e.id; if(d.lumpMode){ d.lump=Math.round(estCalc(e).price*100)/100; lumpInp.value=d.lump; } $('#q_customer').value=d.customer||''; $('#q_project').value=d.project||''; drawLines(); drawSum(); toast('ดึงข้อมูลจาก '+e.no); })},'ดึงจากใบประมาณราคา')),
@@ -2663,11 +2692,11 @@ function quoteModal(src){
       h('div',{style:'min-width:240px'},itemPicker(it=>{ d.lines.push({desc:it.name,qty:1,unit:it.unit,price:Math.round(sellPrice(num(it.cost)||minPrice(it),S.settings.marginDefault)*100)/100}); drawLines(); drawSum(); toast('ราคาขาย = ต้นทุน '+(S.settings.priceMode==='multiply'?'× ':'÷ ')+(S.settings.priceMode==='multiply'?(1+num(S.settings.marginDefault)/100).toFixed(4):(1-num(S.settings.marginDefault)/100).toFixed(4))+' (กำไร '+num(S.settings.marginDefault)+'%) ปรับได้'); })),
       h('button',{class:'btn small',onclick:()=>{ d.lines.push({desc:'',qty:1,unit:'งาน',price:0}); drawLines(); }},'เพิ่มบรรทัดเอง')),
     h('div',{style:'margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start'},
-      h('div',{style:'flex:1;min-width:240px'},mk('terms','เงื่อนไข','text',true),h('div',{style:'margin-top:10px'},mk('note','หมายเหตุ','text',true))),
+      h('div',{style:'flex:1;min-width:240px'},mk('terms','เงื่อนไขการชำระเงิน (PAYMENT TERMS)','text',true),h('div',{style:'margin-top:10px'},mk('detail','รายละเอียดแนบ หน้า 2 (1 บรรทัดต่อรายการ: ชื่อ | หน่วย | จำนวน ; บรรทัดที่ไม่มี | คือหัวข้อกลุ่ม)','text',true)),h('div',{style:'margin-top:10px'},mk('note','หมายเหตุ','text',true))),
       h('div',{style:'flex:0 1 360px;width:100%'},mk('discount','ส่วนลด (บาท)','number'),h('div',{style:'margin:8px 0;display:flex;align-items:center;gap:8px'},vat,h('label',{for:'q_vat',style:'margin:0;color:var(--ink)'},'คิด VAT')),sumBox)));
   const clean=()=>{ const r=strip(d); r.lines=r.lines.map(l=>({desc:l.desc,qty:num(l.qty),unit:l.unit,price:num(l.price)})); return r; };
   const preview=()=>{
-    const wrap=h('div',{class:'sheet'}); wrap.innerHTML=quoteDocHtml(d);
+    const wrap=h('div',{class:'sheet'}); wrap.innerHTML=quoteDocHtml(clean());
     openModal('ตัวอย่าง '+d.no,wrap,[
       h('button',{class:'btn',onclick:()=>quoteModal({...clean(),id:d.id})},'กลับไปแก้ไข'),
       h('button',{class:'btn primary',onclick:()=>saveFile((d.no||'quotation')+'.html',quoteFile(clean()))},'ดาวน์โหลดไฟล์ (เปิดแล้วสั่งพิมพ์เป็น PDF)')]);
@@ -3767,7 +3796,7 @@ function vSettings(){
   const uiCard=(isAdmin()&&typeof pickUserUi==='function')?h('div',{class:'card',style:'margin-bottom:14px'},h('b',null,'กำหนดการแสดงผลของผู้ใช้แต่ละคน'),h('div',{class:'hint',style:'margin:4px 0 8px'},'เลือกว่าผู้ใช้คนไหนเห็นเมนู แท็บ คอลัมน์ และส่วนสรุปอะไรได้บ้าง (ปิดแล้วผู้ใช้เปิดเองไม่ได้)'),h('button',{class:'btn primary',onclick:pickUserUi},'เลือกผู้ใช้เพื่อกำหนดการแสดงผล')):null;
   return h('div',null,h('h1',null,'ตั้งค่า'),h('p',{class:'sub'},'ข้อมูลบริษัทที่พิมพ์บนใบเสนอราคา และค่าเริ่มต้น'),uiCard,opsCard(),
     h('div',{class:'card'},
-      h('div',{class:'grid g2'},mk('company','ชื่อบริษัท'),mk('phone','โทรศัพท์'),mk('taxId','เลขประจำตัวผู้เสียภาษี'),mk('signer','ชื่อผู้เสนอราคา (ใต้ลายเซ็น)')),
+      h('div',{class:'grid g2'},mk('company','ชื่อบริษัท'),mk('phone','โทรศัพท์'),mk('taxId','เลขประจำตัวผู้เสียภาษี'),mk('signer','ชื่อผู้อนุมัติ Authorized by'),mk('signerMobile','เบอร์ผู้อนุมัติ'),mk('email','อีเมลบริษัท')),
       h('div',{style:'margin-top:10px'},mk('address','ที่อยู่บริษัท','text',true)),
       h('div',{class:'grid g4',style:'margin-top:10px'},mk('vat','VAT (%)','number'),mk('marginDefault','กำไรเริ่มต้น (%)','number'),mk('validDays','ยืนราคา (วัน)','number'),mk('ePrefix','คำนำหน้าเลขประมาณราคา'),mk('qPrefix','คำนำหน้าเลขใบเสนอราคา'),mk('wPrefix','คำนำหน้าเลขใบเบิก')),
       h('div',{class:'field',style:'margin-top:10px;max-width:520px'},h('label',{for:'s_pm'},'วิธีคิดราคาขาย'),pm,h('div',{class:'hint'},'หาร: 30% = ต้นทุน ÷ 0.7 (×1.4286) กำไร 30% ของราคาขาย  |  คูณ: 30% = ต้นทุน × 1.3')),
