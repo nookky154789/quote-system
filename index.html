@@ -2584,7 +2584,7 @@ function cvToNeutral(kind,d){
   const n={title:'',customer:'',job:'',ref:'',lines:[]};
   if(kind==='bom'){
     const c=bomCalc(d); n.title=d.title||''; n.customer=d.customer||''; n.job=d.job||''; n.ref='BOM '+(d.title||'');
-    (d.lines||[]).forEach((l,i)=>{ const k=c.lines[i]; const it=cvItem(l.code,l.itemId); n.lines.push({group:l.group||'',name:[l.part,l.name].filter(Boolean).join(' ')||'-',code:l.code||'',unit:l.size||'',qty:+(k.q*(c.units||1)).toFixed(4),cost:k.p,itemId:it?it.id:'',sup:l.supplier||''}); });
+    (d.lines||[]).forEach((l,i)=>{ const k=c.lines[i]; const it=cvItem(l.code,l.itemId); n.lines.push({group:l.group||'',name:(l.part&&!String(l.name||'').toLowerCase().includes(String(l.part).toLowerCase())?l.part+' ':'')+(l.name||'')||'-',code:l.code||'',unit:l.size||'',qty:+(k.q*(c.units||1)).toFixed(4),cost:k.p,itemId:it?it.id:'',sup:l.supplier||''}); });
   } else if(kind==='est'){
     const c=estCalc(d), f=c.material>0?c.price/c.material:1; n.title=d.project||''; n.customer=d.customer||''; n.ref='ประมาณราคา '+(d.no||'');
     (d.lines||[]).forEach(l=>{ const it=cvItem('',l.itemId); n.lines.push({group:'',name:l.name,code:it?it.code||'':'',unit:l.unit||'',qty:num(l.qty),cost:num(l.cost),sell:Math.round(num(l.cost)*f*100)/100,itemId:l.itemId||''}); });
@@ -2674,7 +2674,8 @@ function quoteDocHtml(q,withCss=true){
   const addr=String(s.address||'').replace(/\n/g,' ');
   const contact=[s.phone?'Tel : '+s.phone:'',s.email?'E-mail : '+s.email:''].filter(Boolean).join(' ');
   const rows=[];
-  if(q.project||lump) rows.push({no:1,desc:q.project||'งานตามใบเสนอราคา',b:1,price:lump?num(q.lump):null,amt:lump?num(q.lump):null});
+  const first0=String((lines[0]||{}).desc||'').trim().toLowerCase(), projTxt=String(q.project||'').trim();
+  if((projTxt&&projTxt.toLowerCase()!==first0)||lump) rows.push({no:1,desc:q.project||'งานตามใบเสนอราคา',b:1,price:lump?num(q.lump):null,amt:lump?num(q.lump):null});
   const rowsB=[];
   lines.forEach(l=>{
     const out=l.att?rowsB:rows;
@@ -2685,14 +2686,19 @@ function quoteDocHtml(q,withCss=true){
   });
   [rows,rowsB].forEach(a=>{ while(a.length&&a[a.length-1].blank) a.pop(); });
   const CAP1=29, CAP2=53;
-  const p1rows=rows.slice(0,CAP1), rest=[...rows.slice(CAP1),...(rows.length>CAP1&&rowsB.length?[{blank:1}]:[]),...rowsB];
-  const chunks=[]; for(let i=0;i<rest.length;i+=CAP2) chunks.push(rest.slice(i,i+CAP2)); const pages=1+chunks.length;
+  const wt=r=>r.blank?1:Math.max(1,Math.ceil(String(r.desc||'').length/(r.b?38:42)));
+  const paginate=(arr,first,cap)=>{ const out=[]; let cur=[],used=0,lim=first; arr.forEach(r=>{ const w=wt(r); if(used+w>lim&&cur.length){ out.push(cur); cur=[]; used=0; lim=cap; if(r.blank) return; } cur.push(r); used+=w; }); if(cur.length) out.push(cur); return out; };
+  let p1rows,chunks;
+  { const pr=paginate(rows,CAP1,CAP2); p1rows=pr[0]||[]; const overflow=pr.slice(1).flat();
+    const extra=[...overflow,...(overflow.length&&rowsB.length?[{blank:1}]:[]),...rowsB];
+    chunks=paginate(extra,CAP2,CAP2); if(!rowsB.length&&!overflow.length) chunks=[]; }
+  const usedP1=p1rows.reduce((a,r)=>a+wt(r),0); const pages=1+chunks.length;
   const rowTr=(r,h,p2)=>{
     if(r.blank) return `<tr style="height:${qh(h)}"><td colspan="9"></td></tr>`;
     const bd=r.b?' b':'';
     const hasQ=r.qty!==undefined&&r.qty!==''&&r.qty!==null;
     const qv=hasQ?(/^[\d.]+$/.test(String(r.qty))?n0(r.qty):esc(r.qty)):'';
-    return `<tr style="height:${qh(h)}"><td class="c b">${r.no||''}</td><td colspan="3" class="${bd}">${esc(r.desc||'')}</td><td class="c${bd}">${esc(r.unit||'')}</td><td class="c${bd}">${qv}</td><td class="r">${p2||r.price==null?'':qfFmt(r.price)}</td><td></td><td class="r">${r.amt==null?'':qfFmt(r.amt)}</td></tr>`;
+    return `<tr style="height:${qh(h)}"><td class="c b">${r.no||''}</td><td colspan="3" class="${bd}" style="white-space:normal;line-height:1.15;padding-top:.3mm;padding-bottom:.3mm">${esc(r.desc||'')}</td><td class="c${bd}">${esc(r.unit||'')}</td><td class="c${bd}">${qv}</td><td class="r">${p2||r.price==null?'':qfFmt(r.price)}</td><td></td><td class="r">${r.amt==null?'':qfFmt(r.amt)}</td></tr>`;
   };
   const W=[6.66,10.16,13.66,18.16,6.66,10.41,10.33,8.91,13.5];
   const cols='<colgroup>'+W.map(w=>`<col style="width:${(w/98.45*100).toFixed(2)}%">`).join('')+'</colgroup>';
@@ -2701,7 +2707,7 @@ function quoteDocHtml(q,withCss=true){
 <tr style="height:${qh(first?13.5:12)}"><td colspan="9">${esc(contact)}</td></tr>
 <tr style="height:${qh(first?13.5:16.25)}"><td colspan="9" class="r">PAGE NO. : ${n} of ${pages}</td></tr>
 <tr style="height:${qh(first?17.5:16.25)}"><td colspan="9" class="c b" style="font-size:${qp(14)}">QUOTATION &nbsp;/ ORDER CONFIRMATION</td></tr>`;
-  const tr1=p1rows.map(r=>rowTr(r,14)).join('')+Array.from({length:CAP1-p1rows.length}).map(()=>rowTr({blank:1},14)).join('');
+  const tr1=p1rows.map(r=>rowTr(r,14)).join('')+Array.from({length:Math.max(0,CAP1-usedP1)}).map(()=>rowTr({blank:1},14)).join('');
   const terms=String(q.terms||'').split('\n').filter(x=>x.trim());
   const info=(l1,v1,l2,v2,ln)=>`<tr style="height:${qh(13.5)}"><td colspan="2" class="b">${l1}</td><td colspan="2" class="${ln.includes('L')?'bb':''} ${ln.includes('T')?'bt':''}">${v1}</td><td colspan="2" class="r b">${l2}</td><td colspan="3" class="bb ${ln.includes('T')?'bt':''}">${v2}</td></tr>`;
   const B2='border-right:2px solid #000';
