@@ -609,7 +609,7 @@ function lvl(mod){
   return {none:0,view:1,edit:2}[(CU.perms||{})[mod]||'none']||0;
 }
 const canEdit=m=>lvl(m)>=2, canView=m=>lvl(m)>=1, isAdmin=()=>!!CU&&CU.role==='admin';
-const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count'],svc:['svc'],dfold:['quotes','po','withdrawals']};
+const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count'],svc:['svc'],dfold:['quotes','po','withdrawals','svc']};
 function allowWrite(col){ if((COL_MOD[col]||[]).some(canEdit)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 function needEdit(mod){ if(canEdit(mod)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 const roleLabel=u=>({admin:'ผู้ดูแลระบบ',editor:'แก้ไขได้',viewer:'ดูอย่างเดียว',custom:'กำหนดเอง'}[u.role]||u.role);
@@ -2712,8 +2712,8 @@ const convBtn=(from,getDoc)=>h('button',{class:'btn',title:'แปลงเป�
 /* ---------- Quotes ---------- */
 const qStatus={draft:['ร่าง','mute'],sent:['ส่งแล้ว','warn'],won:['ได้งาน','good'],lost:['ไม่ได้งาน','bad']};
 /* ====== โฟลเดอร์ของใบเสนอราคา / ใบสั่งซื้อ / ใบเบิกของ ====== */
-const DF_KIND={quotes:'ใบเสนอราคา',po:'ใบสั่งซื้อ',withdrawals:'ใบเบิกของ'};
-const DFCUR={quotes:'*',po:'*',withdrawals:'*'};
+const DF_KIND={quotes:'ใบเสนอราคา',po:'ใบสั่งซื้อ',withdrawals:'ใบเบิกของ',svc:'Service Report'};
+const DFCUR={quotes:'*',po:'*',withdrawals:'*',svc:'*'};
 const dfStored=k=>{ const r=S.dfold.find(x=>x.id===k); return (r&&r.list)||[]; };
 const dfList=k=>[...new Set([...dfStored(k),...S[k].map(x=>x.folder||'').filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'th',{numeric:true}));
 const dfFilter=(k,L)=>DFCUR[k]==='*'?L:L.filter(x=>(x.folder||'')===DFCUR[k]);
@@ -3782,15 +3782,15 @@ function vSvc(){
   const body=h('div');
   const draw=()=>{
     const ql=q.trim().toLowerCase();
-    const ls=[...S.svc].filter(r=>(!ty||r.type===ty)&&(!ql||[r.no,r.customer,r.machine,r.serial,r.site,r.engineers].join(' ').toLowerCase().includes(ql))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.no||'').localeCompare(a.no||''));
-    body.replaceChildren(ls.length?h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง / Serial','ช่าง','รูป','สถานะ','บันทึกโดย',''].map(t=>h('th',null,t))),
-      ...ls.map(r=>h('tr',{style:'cursor:pointer',onclick:()=>svcModal(r)},h('td',{class:'mono'},r.no),h('td',null,thDate(r.date)),h('td',null,SVC_TYPE_SHORT[r.type]||''),h('td',null,r.customer||'-'),h('td',null,[r.machine,r.serial].filter(Boolean).join(' / ')||'-'),h('td',null,r.engineers||'-'),h('td',{class:'num'},(r.photos||[]).length),h('td',null,r.status==='final'?'ส่งมอบแล้ว':'ร่าง'),h('td',null,r.createdBy||'-'),h('td',null,h('button',{class:'btn small primary',type:'button',onclick:e=>{ e.stopPropagation(); svcModal(r); }},canEdit('svc')?'✏️ แก้ไข':'เปิดดู'))))))
+    const ls=dfFilter('svc',[...S.svc]).filter(r=>(!ty||r.type===ty)&&(!ql||[r.no,r.customer,r.machine,r.serial,r.site,r.engineers].join(' ').toLowerCase().includes(ql))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.no||'').localeCompare(a.no||''));
+    body.replaceChildren(ls.length?h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง / Serial','ช่าง','รูป','สถานะ','บันทึกโดย','โฟลเดอร์',''].map(t=>h('th',null,t))),
+      ...ls.map(r=>h('tr',{style:'cursor:pointer',onclick:()=>svcModal(r)},h('td',{class:'mono'},r.no),h('td',null,thDate(r.date)),h('td',null,SVC_TYPE_SHORT[r.type]||''),h('td',null,r.customer||'-'),h('td',null,[r.machine,r.serial].filter(Boolean).join(' / ')||'-'),h('td',null,r.engineers||'-'),h('td',{class:'num'},(r.photos||[]).length),h('td',null,r.status==='final'?'ส่งมอบแล้ว':'ร่าง'),h('td',null,r.createdBy||'-'),h('td',null,dfSel('svc',r)),h('td',null,h('button',{class:'btn small primary',type:'button',onclick:e=>{ e.stopPropagation(); svcModal(r); }},canEdit('svc')?'✏️ แก้ไข':'เปิดดู'))))))
       :h('div',{class:'tablewrap'},h('div',{class:'empty'},'ยังไม่มีรายงาน')));
   };
   el.append(h('div',{class:'bar'},canEdit('svc')?h('button',{class:'btn primary',onclick:()=>svcModal()},'+ สร้าง Service Report'):null,
     h('input',{type:'search',placeholder:'ค้นหา เลขที่ / ลูกค้า / เครื่อง / Serial',style:'max-width:320px','aria-label':'ค้นหา',oninput:e=>{ q=e.target.value; draw(); }}),
     h('select',{style:'width:auto','aria-label':'ประเภทงาน',onchange:e=>{ ty=e.target.value; draw(); }},h('option',{value:''},'ทุกประเภท'),...Object.entries(SVC_TYPE_SHORT).map(([k,v])=>h('option',{value:k},v))),
-    exportBtns(tSvcList)),body);
+    exportBtns(tSvcList)),dfBar('svc'),body);
   draw(); return el;
 }
 function tSvcList(){ return {name:'ServiceReport '+nowStamp(),title:'รายการ Service Report / PM',head:['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง','Serial','ช่าง','สถานะเครื่อง'],rows:[...S.svc].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(r=>[r.no||'',r.date||'',SVC_TYPE_SHORT[r.type]||'',r.customer||'',r.machine||'',r.serial||'',r.engineers||'',SVC_MS[r.machineStatus]||''])}; }
