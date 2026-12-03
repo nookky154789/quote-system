@@ -45,6 +45,8 @@ nav.rail button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;disp
 nav.rail button:hover{background:var(--accent-soft)}
 nav.rail button[aria-current="page"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
 nav.rail .count{font:12px var(--mono);opacity:.8}
+nav.rail button.mg{padding:9px 10px 3px;font-size:11px;letter-spacing:.4px;color:var(--muted);font-weight:700;text-transform:uppercase;background:none!important;box-shadow:none!important;transform:none!important}
+nav.rail button.mgoff{display:none}
 main{overflow:auto;padding:20px 24px 60px;min-width:0}
 h1{font-size:20px;margin:0 0 4px}
 h2{font-size:16px;margin:0 0 10px}
@@ -114,7 +116,8 @@ nav.rail .ic,nav.rail .short{display:none}
   main{position:fixed;top:calc(52px + env(safe-area-inset-top));bottom:calc(62px + env(safe-area-inset-bottom));left:0;right:0;padding:14px 12px 24px;-webkit-overflow-scrolling:touch}
   nav.rail{position:fixed;left:0;right:0;bottom:0;z-index:15;height:calc(62px + env(safe-area-inset-bottom));padding:4px 4px env(safe-area-inset-bottom);flex-direction:row;gap:2px;overflow-x:auto;border-right:0;border-top:1px solid var(--line);border-bottom:0;scrollbar-width:none}
   nav.rail::-webkit-scrollbar{display:none}
-  .brand,nav.rail .hint,nav.rail .xtra{display:none}
+  .brand,nav.rail .hint,nav.rail .xtra,nav.rail button.mg{display:none}
+  nav.rail button.mgoff{display:flex}
   nav.rail button{flex:0 0 auto;min-width:68px;flex-direction:column;justify-content:center;gap:1px;padding:4px 6px;font-size:11.5px;text-align:center;white-space:nowrap;position:relative;border-radius:10px}
   nav.rail .ic,nav.rail .short{display:block}
   nav.rail .full{display:none}
@@ -920,11 +923,23 @@ function themeModal(){
   bdraw();
   openModal('🎨 เลือกธีม',h('div',null,h('p',{class:'hint'},'เปลี่ยนสีทั้งโปรแกรมทันที · จำค่าไว้ในเครื่องนี้ · ทุกธีมยังเป็นสไตล์กระจก'),grid,h('h3',{style:'margin:16px 0 4px;font-size:14px'},'พื้นหลังกระจก'),bgrid),[h('button',{class:'btn primary',onclick:closeModal},'ปิด')]);
 }
+const MENU_TPL=[{name:'ภาพรวม',items:['home','monitor']},{name:'วิศวกร',items:['estimates','boms','jobs','ja','quotes','svc']},{name:'จัดซื้อ / คลัง',items:['items','lowstock','withdrawals','po','count']},{name:'ผู้ดูแลระบบ',items:['reports','audit','settings','users']}];
+const menuCfg=()=>{ const m=S.settings&&S.settings.menu; return m&&(Array.isArray(m.groups)&&m.groups.length||(m.labels&&Object.keys(m.labels).length))?m:null; };
+const tabName=k=>{ const m=menuCfg(); const l=m&&m.labels&&String(m.labels[k]||'').trim(); return l||(TABS.find(x=>x[0]===k)||[])[1]||k; };
+const mgColl=()=>{ try{ return JSON.parse(localStorage.getItem('menuColl')||'{}'); }catch(e){ return {}; } };
 function buildRail(){
   const rail=$('#rail'); rail.replaceChildren(h('div',{class:'brand'},'บริษัท เซนโซคอน'));
-  TABS.filter(([k])=>k==='users'?isAdmin():(k==='home'?canHome():canView(k))&&menuOn(k)).forEach(([k,t])=>{
-    const b=h('button',{'data-k':k,onclick:()=>{view=k;render();$('#main').scrollTop=0;}},h('span',{class:'full'},t),h('span',{class:'short'},TAB_SHORT[k]||t),h('span',{class:'ic'},TAB_ICON[k]||'•'),h('span',{class:'count'},''));
-    rail.append(b);
+  const vis=TABS.filter(([k])=>k==='users'?isAdmin():(k==='home'?canHome():canView(k))&&menuOn(k)).map(x=>x[0]);
+  const m=menuCfg(); let layout;
+  if(m&&m.groups&&m.groups.length){ const seen=new Set(); layout=m.groups.map(g=>({id:g.id,name:g.name,keys:(g.items||[]).filter(k=>vis.includes(k)&&!seen.has(k)&&(seen.add(k),true))})); const rest=vis.filter(k=>!seen.has(k)); if(rest.length) layout.push({id:'_o',name:'อื่นๆ',keys:rest}); layout=layout.filter(g=>g.keys.length); }
+  else layout=[{id:'_',name:'',keys:vis}];
+  const coll=mgColl();
+  layout.forEach(g=>{
+    const off=!!g.name&&!!coll[g.id]&&!g.keys.includes(view);
+    if(g.name) rail.append(h('button',{class:'mg','aria-expanded':String(!off),onclick:()=>{ const c=mgColl(); c[g.id]=c[g.id]?0:1; try{ localStorage.setItem('menuColl',JSON.stringify(c)); }catch(e){} buildRail(); updateRail(); }},h('span',null,g.name),h('span',null,off?'▸':'▾')));
+    g.keys.forEach(k=>{ const t=tabName(k);
+      const b=h('button',{'data-k':k,class:off?'mgoff':'',onclick:()=>{view=k;render();$('#main').scrollTop=0;}},h('span',{class:'full'},t),h('span',{class:'short'},(m&&m.labels&&String(m.labels[k]||'').trim())||TAB_SHORT[k]||t),h('span',{class:'ic'},TAB_ICON[k]||'•'),h('span',{class:'count'},''));
+      rail.append(b); });
   });
   { const vis=[...rail.querySelectorAll('button[data-k]')].map(b=>b.dataset.k);
     const main=[]; ['home','monitor','items','withdrawals','po','quotes'].forEach(k=>{ if(vis.includes(k)&&main.length<4) main.push(k); });
@@ -932,11 +947,41 @@ function buildRail(){
     const rest=vis.filter(k=>!main.includes(k));
     rail.querySelectorAll('button[data-k]').forEach(b=>{ if(rest.includes(b.dataset.k)) b.classList.add('moret'); });
     if(rest.length) rail.append(h('button',{class:'moreb','aria-label':'เมนูเพิ่มเติม',onclick:()=>{
-      const T=Object.fromEntries(TABS);
+      const T=Object.fromEntries(TABS.map(([k])=>[k,tabName(k)]));
       openModal('เมนูทั้งหมด',h('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px'},...rest.map(k=>h('button',{class:'btn',style:'justify-content:flex-start',onclick:()=>{ closeModal(); view=k; render(); const m=$('#main'); if(m) m.scrollTop=0; }},(TAB_ICON[k]||'•')+' '+(T[k]||k)))),[h('button',{class:'btn',onclick:closeModal},'ปิด')]); }},h('span',{class:'ic'},'☰'),h('span',{class:'short'},'เพิ่มเติม'))); }
   rail.append(h('div',{class:'hint',style:'margin-top:auto;padding:8px 10px'},'ผู้ใช้: ',h('b',null,CU?(CU.name||CU.username):''),' · ',CU?roleLabel(CU):''),
     h('button',{class:'xtra',onclick:themeModal},h('span',null,'🎨 เลือกธีม')),
-    isAdmin()?h('button',{class:'xtra',onclick:prefModal},h('span',null,'🎛 ตั้งค่าการแสดงผล')):null,(typeof SB!=='undefined'&&SB)?h('button',{class:'xtra',onclick:lineModal},h('span',null,'🔔 ผูก LINE')):null,h('button',{class:'xtra',onclick:changeMyPw},h('span',null,'เปลี่ยนรหัสผ่าน')),h('button',{class:'xtra',onclick:logout},h('span',null,'ออกจากระบบ')));
+    isAdmin()?h('button',{class:'xtra',onclick:prefModal},h('span',null,'🎛 ตั้งค่าการแสดงผล')):null,isAdmin()?h('button',{class:'xtra',onclick:menuAdminModal},h('span',null,'🗂 จัดกลุ่ม / ชื่อเมนู')):null,(typeof SB!=='undefined'&&SB)?h('button',{class:'xtra',onclick:lineModal},h('span',null,'🔔 ผูก LINE')):null,h('button',{class:'xtra',onclick:changeMyPw},h('span',null,'เปลี่ยนรหัสผ่าน')),h('button',{class:'xtra',onclick:logout},h('span',null,'ออกจากระบบ')));
+}
+function menuAdminModal(){
+  const names=Object.fromEntries(TABS); const allK=TABS.map(x=>x[0]);
+  const cur=menuCfg();
+  const d=cur?JSON.parse(JSON.stringify(cur)):{groups:[],labels:{}}; d.labels=d.labels||{};
+  d.groups.forEach(g=>{ if(!g.id) g.id=uid(); g.items=g.items||[]; });
+  const box=h('div');
+  const unassigned=()=>allK.filter(k=>!d.groups.some(g=>g.items.includes(k)));
+  const mv=(arr,i,dx)=>{ const j=i+dx; if(j<0||j>=arr.length) return; [arr[i],arr[j]]=[arr[j],arr[i]]; draw(); };
+  const row=(k,gi,i,len)=>h('div',{style:'display:flex;gap:6px;align-items:center;margin:3px 0'},
+    h('input',{value:d.labels[k]||'',placeholder:names[k]||k,'aria-label':'ชื่อเมนู '+(names[k]||k),style:'flex:1;min-width:120px',oninput:e=>{ d.labels[k]=e.target.value; }}),
+    h('select',{style:'width:auto','aria-label':'ย้ายกลุ่ม',onchange:e=>{ const to=e.target.value; d.groups.forEach(g=>{ g.items=g.items.filter(x=>x!==k); }); if(to!=='')d.groups[+to].items.push(k); draw(); }},h('option',{value:''},'(ยังไม่จัดกลุ่ม)'),...d.groups.map((g,x)=>h('option',{value:String(x),selected:x===gi},g.name||'กลุ่ม '+(x+1)))),
+    gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ขึ้น',onclick:()=>mv(d.groups[gi].items,i,-1)},'▲'):null,gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ลง',onclick:()=>mv(d.groups[gi].items,i,1)},'▼'):null);
+  function draw(){
+    box.replaceChildren(...d.groups.map((g,gi)=>h('div',{class:'card',style:'padding:10px;margin-bottom:10px'},
+      h('div',{style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},h('input',{value:g.name||'',placeholder:'ชื่อกลุ่ม เช่น จัดซื้อ / วิศวกร','aria-label':'ชื่อกลุ่ม',style:'flex:1;font-weight:700',oninput:e=>{ g.name=e.target.value; }}),
+        h('button',{class:'btn small',type:'button','aria-label':'กลุ่มขึ้น',onclick:()=>mv(d.groups,gi,-1)},'▲'),h('button',{class:'btn small',type:'button','aria-label':'กลุ่มลง',onclick:()=>mv(d.groups,gi,1)},'▼'),h('button',{class:'btn small danger',type:'button',onclick:()=>{ d.groups.splice(gi,1); draw(); }},'ลบกลุ่ม')),
+      ...g.items.map((k,i)=>row(k,gi,i,g.items.length)),g.items.length?null:h('div',{class:'hint'},'ยังไม่มีเมนูในกลุ่มนี้'))),
+      (()=>{ const u=unassigned(); return u.length?h('div',{class:'card',style:'padding:10px;margin-bottom:10px'},h('div',{class:'hint',style:'margin-bottom:4px'},'ยังไม่จัดกลุ่ม (จะแสดงใต้หัวข้อ "อื่นๆ")'),...u.map(k=>row(k,-1,0,0))):null; })()); }
+  draw();
+  const body=h('div',null,h('p',{class:'hint'},'ตั้งชื่อกลุ่มและชื่อเมนูได้ตามต้องการ เช่น กลุ่ม "จัดซื้อ" "วิศวกร" ช่องชื่อเมนูที่เว้นว่างจะใช้ชื่อเดิม · ผู้ใช้ยังเห็นเฉพาะเมนูที่ตนมีสิทธิ์'),
+    h('div',{class:'bar'},h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups.push({id:uid(),name:'',items:[]}); draw(); }},'+ เพิ่มกลุ่ม'),
+      h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=MENU_TPL.map(g=>({id:uid(),name:g.name,items:[...g.items]})); draw(); }},'ใช้แม่แบบแนะนำ (ภาพรวม / วิศวกร / จัดซื้อ-คลัง / ผู้ดูแล)'),
+      h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=[]; d.labels={}; draw(); }},'ล้างทั้งหมด (กลับเป็นเมนูเรียงเดิม)')),box);
+  openModal('🗂 จัดกลุ่ม / ชื่อเมนู',body,[h('button',{class:'btn',onclick:closeModal},'ยกเลิก'),h('button',{class:'btn primary',onclick:async()=>{
+    const labels={}; Object.entries(d.labels).forEach(([k,v])=>{ if(String(v||'').trim()) labels[k]=String(v).trim(); });
+    const groups=d.groups.map(g=>({id:g.id,name:String(g.name||'').trim()||'กลุ่ม',items:g.items.filter(k=>allK.includes(k))}));
+    const menu=groups.length||Object.keys(labels).length?{groups,labels}:null;
+    const ns={...S.settings}; if(menu) ns.menu=menu; else delete ns.menu;
+    if(await putSettings(ns)){ closeModal(); buildRail(); updateRail(); toast('บันทึกเมนูแล้ว'); } }},'บันทึก')]);
 }
 function updateRail(){
   const counts={monitor:vja().filter(x=>x.status!=='done'&&(hasAll()||jaMine(x))).length,ja:vja().filter(x=>x.status!=='done').length,jobs:S.jobs.length,boms:S.boms.length,items:S.items.length,estimates:S.estimates.length,quotes:S.quotes.length,withdrawals:vwd().length,po:S.po.filter(p=>!['received','cancelled'].includes(p.status)).length,count:S.counts.filter(c=>c.status!=='applied').length,svc:S.svc.filter(c=>c.status!=='final').length};
