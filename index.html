@@ -428,8 +428,19 @@ const SNAP={settings:'',folders:''}; COLS.forEach(c=>SNAP[c]=new Map());
 const errMsg=e=>(e&&(e.message||e.details||e.code))||String(e);
 const mainOf=s=>{ const m={...s}; delete m.bomFolders; return m; };
 function lsLoad(){ return null; }
-async function dbUpsert(rows){ for(let i=0;i<rows.length;i+=100){ const {error}=await SB.from('records').upsert(rows.slice(i,i+100),{onConflict:'col,id'}); if(error) throw error; } }
-async function dbDelete(col,ids){
+/* โทเคนล็อกอินหมดอายุ (เครื่องหลับ/แท็บค้างนาน): ต่ออายุเงียบๆ แล้วลองใหม่ 1 ครั้ง ข้อมูลที่กรอกไม่หาย */
+const isJwtErr=e=>/jwt expired|invalid jwt|jwt.*(exp|invalid)|PGRST30[0-9]/i.test(String((e&&(e.message||e.code||e.details))||e||''));
+async function authRetry(fn){
+  try{ return await fn(); }
+  catch(e){ if(!isJwtErr(e)||!SB) throw e;
+    let ok=false; try{ const {data,error}=await SB.auth.refreshSession(); ok=!error&&!!(data&&data.session); }catch(_){}
+    if(!ok) throw new Error('เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วเข้าสู่ระบบใหม่ (ข้อมูลที่กรอกไว้ให้คัดลอกเก็บก่อน)');
+    return await fn(); }
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&SB&&SB.auth) SB.auth.getSession().catch(()=>{}); });
+async function dbUpsert(rows){ await authRetry(async()=>{ for(let i=0;i<rows.length;i+=100){ const {error}=await SB.from('records').upsert(rows.slice(i,i+100),{onConflict:'col,id'}); if(error) throw error; } }); }
+async function dbDelete(col,ids){ return authRetry(()=>dbDelete0(col,ids)); }
+async function dbDelete0(col,ids){
   for(let i=0;i<ids.length;i+=100){
     const part=ids.slice(i,i+100);
     const {data,error}=await SB.from('records').delete().eq('col',col).in('id',part).select('id'); if(error) throw error;
