@@ -1958,19 +1958,22 @@ function seedModal(){
 
 /* ---------- generic modal ---------- */
 function openModal(title,body,footerBtns){
-  const _op=document.activeElement; closeModal(); _mOpener=(_op&&_op!==document.body)?_op:null;
+  const _op=document.activeElement, _pd=_mDirty, _pt=_mTitle; closeModal(); _mOpener=(_op&&_op!==document.body)?_op:null;
   const m=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':title},
-    h('header',null,h('h2',{style:'margin:0'},title),h('button',{class:'btn small',onclick:closeModal,'aria-label':'ปิด'},'ปิด')),
+    h('header',null,h('h2',{style:'margin:0'},title),h('button',{class:'btn small',onclick:()=>tryClose(),'aria-label':'ปิด'},'ปิด')),
     body,h('footer',null,...(footerBtns||[])));
+  _mDirty=(_pt===title)?_pd:false; _mTitle=title; m.addEventListener('input',()=>{_mDirty=true;}); m.addEventListener('change',()=>{_mDirty=true;});
   let bgDown=false;
   $('#layer').append(h('div',{class:'modal-bg',
     onmousedown:e=>{ const bg=e.currentTarget; bgDown=e.target===bg&&e.clientX<bg.clientWidth&&e.clientY<bg.clientHeight; },
-    onclick:e=>{ const bg=e.currentTarget; if(bgDown&&e.target===bg&&e.clientX<bg.clientWidth&&e.clientY<bg.clientHeight) closeModal(); bgDown=false; }},m));
+    onclick:e=>{ const bg=e.currentTarget; if(bgDown&&e.target===bg&&e.clientX<bg.clientWidth&&e.clientY<bg.clientHeight) tryClose(); bgDown=false; }},m));
   setTimeout(()=>{ const f=m.querySelector('input:not([type=checkbox]):not([type=file]):not([type=date]),textarea'); if(f) f.focus(); },30);
 }
-let _mOpener=null;
-function closeModal(){ $('#layer').replaceChildren(); if(_mOpener&&document.body.contains(_mOpener)){ try{ _mOpener.focus(); }catch(_){} } _mOpener=null; }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!document.querySelector('[role=alertdialog]')&&$('#layer')&&$('#layer').children.length) closeModal(); });
+let _mOpener=null,_mDirty=false,_mTitle='';
+/* ปิดจากการคลิกพื้นหลัง/Esc/ปุ่มปิด: ถ้าพิมพ์แก้ไขค้างอยู่ ให้ถามก่อน กันข้อมูลหายเพราะมือลั่น */
+async function tryClose(){ if(_mDirty){ const ok=await ask('มีข้อมูลที่ยังไม่ได้บันทึก ปิดหน้าต่างนี้และทิ้งข้อมูลหรือไม่?','ปิดและทิ้งข้อมูล'); if(!ok) return; } closeModal(); }
+function closeModal(){ _mDirty=false; _mTitle=''; $('#layer').replaceChildren(); if(_mOpener&&document.body.contains(_mOpener)){ try{ _mOpener.focus(); }catch(_){} } _mOpener=null; }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!document.querySelector('[role=alertdialog]')&&$('#layer')&&$('#layer').children.length) tryClose(); });
 /* in-app confirm dialog (native confirm() can freeze text inputs in the desktop window) */
 function ask(msg,okLabel='ยืนยัน'){
   return new Promise(res=>{
