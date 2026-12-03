@@ -2743,6 +2743,11 @@ function dfSel(k,doc){
 /* ---------- ลายเซ็น + ส่งต่อ LINE (กดเอง) ---------- */
 const SIG_ROLES={withdrawals:[['req','ผู้ขอเบิก'],['appr','ผู้อนุมัติ'],['recv','ผู้รับของ']],po:[['req','ผู้ขอซื้อ'],['appr','ผู้อนุมัติ']]};
 const sigImg=(d,k,h2)=>(d&&d.sig&&d.sig[k])?`<img src="${d.sig[k]}" alt="" style="height:${h2||9}mm;max-width:100%;display:block;margin:0 auto">`:'';
+function sigBlock(col,d){
+  d.sig=d.sig||{}; const roles=SIG_ROLES[col];
+  return h('div',{style:'margin-top:14px'},h('h3',{style:'margin:0 0 4px;font-size:14px'},'✍ ลายเซ็น (ไม่บังคับ)'),h('p',{class:'hint',style:'margin:0 0 6px'},'เซ็นบนหน้าจอได้เลย ลายเซ็นจะแสดงในช่องลงนามของ PDF · กด "ล้างลายเซ็น" เพื่อเซ็นใหม่'),
+    h('div',{class:'grid g2'},...roles.map(([k,l])=>h('div',null,h('label',null,l),sigPad(d.sig[k]||'',v=>{ if(v) d.sig[k]=v; else delete d.sig[k]; })))));
+}
 function sigModal(col,doc){
   if(!needEdit(col)) return;
   const sig={...(doc.sig||{})}; const roles=SIG_ROLES[col];
@@ -3226,7 +3231,7 @@ function vWithdrawals(){
 function withdrawConfirm(w){
   if(apprReq('wd')&&!(w.appr&&w.appr.st==='approved')){ toast('ใบเบิกนี้ต้องได้รับอนุมัติก่อนจึงจะยืนยันเบิกได้'); return; }
   const ls=(w.lines||[]).map(l=>{ const it=l.itemId&&S.items.find(i=>i.id===l.itemId); return {jk:l.jk,itemId:it?it.id:'',free:it?undefined:true,code:l.code||'',name:l.name,unit:l.unit||'',qty:l.qty,cost:it?it.cost:num(l.cost)}; });
-  withdrawModal({reqId:w.id,no:w.no,date:w.date,job:w.job,note:w.note,jaId:w.jaId,jaNo:w.jaNo,lines:ls,freeCount:ls.filter(l=>l.free).length,requester:w.requester,requesterBy:w.by,requesterById:w.byId,draft:w.status==='draft'});
+  withdrawModal({reqId:w.id,no:w.no,date:w.date,job:w.job,note:w.note,jaId:w.jaId,jaNo:w.jaNo,lines:ls,freeCount:ls.filter(l=>l.free).length,requester:w.requester,requesterBy:w.by,requesterById:w.byId,draft:w.status==='draft',sig:w.sig});
 }
 function withdrawView(w){
   const L=w.lines||[], ok=L.filter(l=>!l.nostock), no=L.filter(l=>l.nostock);
@@ -3251,7 +3256,7 @@ function withdrawView(w){
 }
 function withdrawModal(init){
   init=init||{};
-  const d={no:init.no||nextNo(S.settings.wPrefix,S.withdrawals),date:init.date||today(),job:init.job||'',requester:init.requester||(CU&&(CU.name||CU.username))||'',note:init.note||'',jaId:init.jaId||'',jaNo:init.jaNo||'',lines:(init.lines||[]).map(l=>({...l}))};
+  const d={no:init.no||nextNo(S.settings.wPrefix,S.withdrawals),date:init.date||today(),job:init.job||'',requester:init.requester||(CU&&(CU.name||CU.username))||'',note:init.note||'',jaId:init.jaId||'',jaNo:init.jaNo||'',sig:{...(init.sig||{})},lines:(init.lines||[]).map(l=>({...l}))};
   const tb=h('tbody'), total=h('div',{class:'mono',style:'text-align:right;margin-top:8px'}), err=h('div',{class:'warnline'});
   const mk=(k,l,type='text')=>h('div',{class:'field'},h('label',{for:'w_'+k},l),h('input',{type,value:d[k],id:'w_'+k,oninput:e=>d[k]=e.target.value}));
   function check(){
@@ -3289,7 +3294,8 @@ function withdrawModal(init){
     init.freeCount?h('div',{class:'hint',style:'margin-top:8px'},'มี '+init.freeCount+' รายการที่ไม่อยู่ในฐานข้อมูลวัสดุ (อยู่ในหัวข้อ "นอกฐานข้อมูลวัสดุ") — เบิกได้ตามปกติ แต่ไม่ตัดสต๊อก'):null,
     err,total,
     h('div',{class:'field',style:'margin-top:10px'},h('label',{for:'w_note'},'หมายเหตุ'),h('textarea',{id:'w_note',value:d.note,oninput:e=>d.note=e.target.value},d.note)));
-  const mkRec=()=>({no:d.no,date:d.date,job:d.job,requester:init.reqId?d.requester:((CU&&(CU.name||CU.username))||d.requester),by:init.reqId?(init.requesterBy||''):((CU&&CU.username)||''),byId:init.reqId?(init.requesterById||undefined):((CU&&CU.id)||undefined),confirmedBy:init.reqId?((CU&&(CU.name||CU.username))||''):undefined,jaId:d.jaId||undefined,jaNo:d.jaNo||undefined,note:d.note,lines:d.lines.map(l=>{ const have=stockOf(l.itemId); const ns=!!l.free||num(l.qty)>have;
+  if(canEdit('withdrawals')) body.append(sigBlock('withdrawals',d));
+  const mkRec=()=>({sig:Object.keys(d.sig||{}).length?d.sig:undefined,no:d.no,date:d.date,job:d.job,requester:init.reqId?d.requester:((CU&&(CU.name||CU.username))||d.requester),by:init.reqId?(init.requesterBy||''):((CU&&CU.username)||''),byId:init.reqId?(init.requesterById||undefined):((CU&&CU.id)||undefined),confirmedBy:init.reqId?((CU&&(CU.name||CU.username))||''):undefined,jaId:d.jaId||undefined,jaNo:d.jaNo||undefined,note:d.note,lines:d.lines.map(l=>{ const have=stockOf(l.itemId); const ns=!!l.free||num(l.qty)>have;
         return {jk:l.jk,cat:catOf(l)||undefined,itemId:l.itemId,free:l.free?1:undefined,nostock:ns?1:undefined,remark:ns?(l.free?'ไม่มีในสต็อก (ไม่อยู่ในฐานข้อมูล)':(have>0?'ไม่มีในสต็อก (คงเหลือ '+n0(have)+')':'ไม่มีในสต็อก')):undefined,code:l.code||'',name:l.name,unit:l.unit,qty:num(l.qty),cost:l.cost,wh:(ns?undefined:(l.wh||undefined))}; })});
   openModal(init.draft?'แก้ไขแบบร่างใบเบิก '+(d.no||''):'ใบเบิกของใหม่',body,[
     h('button',{class:'btn',onclick:closeModal},'ยกเลิก'),
@@ -3669,7 +3675,7 @@ function poModal(src){
     closeModal(); toast('แยกเป็น '+made.length+' ใบ: '+made.join(', ')); }
   foot.push(convBtn('po',()=>d));
   if(ed) foot.push(h('button',{class:'btn primary',onclick:()=>saveDoc(false)},'บันทึก'));
-  openModal((isNew?'ใบสั่งซื้อใหม่':'ใบสั่งซื้อ '+d.no),body,foot); modalExport(()=>tPo(d));
+  if(ed) body.append(sigBlock('po',d)); openModal((isNew?'ใบสั่งซื้อใหม่':'ใบสั่งซื้อ '+d.no),body,foot); modalExport(()=>tPo(d));
 }
 function poReceive(p){
   const rows=(p.lines||[]).map(l=>({l,q:Math.max(0,+(num(l.qty)-num(l.recv)).toFixed(4))})).filter(r=>r.q>0);
