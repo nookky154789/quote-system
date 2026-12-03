@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ระบบประมาณราคา เสนอราคา เบิกของ (ออนไลน์)</title>
+<title>บริษัท เซนโซคอน</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b4f5c"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ประมาณราคา">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,11 +194,11 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box
 .modal{border-radius:18px;box-shadow:var(--sh2);background:color-mix(in srgb,var(--panel) 96%,transparent)}
 .toast{border-radius:12px;box-shadow:var(--sh2)}
 @media(min-width:761px){
-  .app{grid-template-columns:232px minmax(0,1fr)}
-  nav.rail{margin:12px 0 12px 12px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--sh1);height:calc(100% - 24px);padding:14px 10px}
-  .brand{font-size:17px;padding:6px 10px 16px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .app{grid-template-columns:208px minmax(0,1fr)}
+  nav.rail{gap:1px;margin:12px 0 12px 12px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--sh1);height:calc(100% - 24px);padding:14px 10px}
+  .brand{font-size:15px;padding:4px 10px 10px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
   .brand small{-webkit-text-fill-color:var(--muted)}
-  nav.rail button{border-radius:12px;padding:10px 12px;transition:background .12s,transform .12s}
+  nav.rail button{border-radius:9px;padding:5px 10px;font-size:13.5px;line-height:1.25;transition:background .12s,transform .12s}
   nav.rail button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);transform:translateX(2px)}
   nav.rail button[aria-current="page"]{background:var(--grad);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 40%,transparent)}
   main{padding:22px 28px 60px}
@@ -538,7 +538,7 @@ function showLogin(msg){
     btn.disabled=false;
   };
   btn.onclick=go; const key=e=>{ if(e.key==='Enter') go(); }; u.onkeydown=key; p.onkeydown=key;
-  overlay([h('div',{style:'font-size:20px;font-weight:700'},'เข้าสู่ระบบ'),h('div',{class:'hint'},'ระบบประมาณราคา / เสนอราคา / เบิกของ'),
+  overlay([h('div',{style:'font-size:20px;font-weight:700'},'เข้าสู่ระบบ'),h('div',{class:'hint'},'บริษัท เซนโซคอน'),
     h('div',{class:'field'},h('label',{for:'lg_u'},'USER'),u),h('div',{class:'field'},h('label',{for:'lg_p'},'PASSWORD'),p),err,btn]);
   setTimeout(()=>u.focus(),0);
 }
@@ -921,7 +921,7 @@ function themeModal(){
   openModal('🎨 เลือกธีม',h('div',null,h('p',{class:'hint'},'เปลี่ยนสีทั้งโปรแกรมทันที · จำค่าไว้ในเครื่องนี้ · ทุกธีมยังเป็นสไตล์กระจก'),grid,h('h3',{style:'margin:16px 0 4px;font-size:14px'},'พื้นหลังกระจก'),bgrid),[h('button',{class:'btn primary',onclick:closeModal},'ปิด')]);
 }
 function buildRail(){
-  const rail=$('#rail'); rail.replaceChildren(h('div',{class:'brand'},'ประมาณราคา / เสนอราคา / เบิกของ'));
+  const rail=$('#rail'); rail.replaceChildren(h('div',{class:'brand'},'บริษัท เซนโซคอน'));
   TABS.filter(([k])=>k==='users'?isAdmin():(k==='home'?canHome():canView(k))&&menuOn(k)).forEach(([k,t])=>{
     const b=h('button',{'data-k':k,onclick:()=>{view=k;render();$('#main').scrollTop=0;}},h('span',{class:'full'},t),h('span',{class:'short'},TAB_SHORT[k]||t),h('span',{class:'ic'},TAB_ICON[k]||'•'),h('span',{class:'count'},''));
     rail.append(b);
