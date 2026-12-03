@@ -1567,7 +1567,8 @@ function expImportModal(){
   openModal('อัปเดตสต๊อกจาก Express',box,[h('button',{class:'btn',onclick:closeModal},'ยกเลิก'),h('button',{class:'btn primary',onclick:async ev=>{
     if(!det||!det.P){ toast('เลือกไฟล์ก่อน'); return; } const P=det.P; const n=P.upd.length+P.cost.length+P.add.length; if(!n){ toast('ไม่มีรายการที่ต้องอัปเดต'); return; }
     if(!await ask('นำเข้าจาก '+srcName+'\n• ยอดสต๊อกเปลี่ยน '+n0(P.upd.length)+'\n• ต้นทุนเปลี่ยน '+n0(P.cost.length)+'\n• สินค้าใหม่ '+n0(P.add.length)+'\nยืนยัน?')) return;
-    const btn=ev.currentTarget; btn.disabled=true; const stamp=today(); const byIt=new Map(); let done=0, fail=0;
+    const btn=ev.currentTarget; btn.disabled=true; btn.textContent='กำลังเตรียมข้อมูล…'; const stamp=today(); const byIt=new Map(); let done=0, fail=0;
+    try{
     P.upd.forEach(x=>{ const o=byIt.get(x.it.id)||{it:x.it}; o.q=x; byIt.set(x.it.id,o); }); P.cost.forEach(x=>{ const o=byIt.get(x.it.id)||{it:x.it}; o.c=x; byIt.set(x.it.id,o); });
     const batch=[];
     for(const o of byIt.values()){
@@ -1579,7 +1580,8 @@ function expImportModal(){
     { const r=await putMany('items',batch,(a,b)=>{ btn.textContent='กำลังบันทึก '+a+'/'+b; }); fail=r.fail; }
 
     try{ if(isAdmin()) await putSettings({...S.settings,expressImport:{ts:Date.now(),by:logBy(),file:srcName,upd:P.upd.length,cost:P.cost.length,add:P.add.length}}); }catch(e){}
-    closeModal(); toast('อัปเดตจาก Express แล้ว: สต๊อก '+n0(P.upd.length)+' · ต้นทุน '+n0(P.cost.length)+' · ใหม่ '+n0(P.add.length)+(fail?' (ไม่สำเร็จ '+fail+')':'')); render();
+    closeModal(); toast('อัปเดตจาก Express แล้ว: สต๊อก '+n0(P.upd.length)+' · ต้นทุน '+n0(P.cost.length)+' · ใหม่ '+n0(P.add.length)+(fail?' (ไม่สำเร็จ '+fail+')':''),9000); render();
+    }catch(er){ btn.disabled=false; btn.textContent='นำเข้า / อัปเดต'; toast('นำเข้าไม่สำเร็จ: '+(er&&er.message||er),9000); console.error(er); }
   }},'นำเข้า / อัปเดต')]);
 }
 

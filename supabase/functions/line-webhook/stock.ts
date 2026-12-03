@@ -1,7 +1,7 @@
 // Express stock update from XLSX/CSV/TSV (LINE flow)
 import * as XLSX from 'npm:xlsx@0.18.5';
 export const isStockCmd = (t: string) => /^(อัพเดท|อัปเดต|อัพเดต|อัปเดท)\s*(สต๊อก|สต๊อค|สต็อก|สต็อค|สตอก|สตอค)$/.test(t.replace(/\s+/g, ' ').trim());
-const EXP_COLS: [string, RegExp][] = [['code', /รหัส|code|item\s*no|sku/i], ['name', /ชื่อ|รายการ|description|name|desc/i], ['unit', /หน่วย|unit|uom/i], ['qty', /คงเหลือ|ยอด|จำนวน|balance|qty|quantity|stock/i], ['cost', /ต้นทุน|ราคาทุน|ราคา|cost|price/i], ['wh', /คลัง|wh|warehouse/i]];
+const EXP_COLS: [string, RegExp][] = [['code', /รหัส|code|item\s*no|sku/i], ['name', /ชื่อ|รายการ|description|name|desc/i], ['unit', /หน่วย|unit|uom/i], ['qty', /^(?!.*(ยกมา|brought))(?=.*(ยกไป|คงเหลือ|ยอด|จำนวน|balance|qty|quantity|stock|carry))/i], ['cost', /^(?!.*ปรับปรุง)(?=.*(ต้นทุน|ราคาทุน|ราคา|cost|price))/i], ['wh', /คลัง|wh|warehouse/i]];
 const num = (x: any) => Number(x) || 0;
 const n0 = (x: any) => (Number(x) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const expNum = (v: any): number | null => { if (typeof v === 'number') return v; const x = parseFloat(String(v == null ? '' : v).replace(/[,\s฿]/g, '').replace(/^\((.*)\)$/, '-$1')); return isNaN(x) ? null : x; };
@@ -17,28 +17,49 @@ function sheetRows(buf: Uint8Array): string[][] {
   for (const n of wb.SheetNames) { const r = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) as any[][]; if (r.length > best.length) best = r; }
   return best.map((r) => r.map((c) => String(c == null ? '' : c).trim())).filter((r) => r.some((x) => x !== ''));
 }
+/* แยกบรรทัด CSV แบบทนข้อมูลสกปรก: " ที่เป็นเครื่องหมายนิ้ว (3/4" , 1") ไม่ปิดช่อง — ช่องปิดเมื่อ " ตามด้วย , หรือจบบรรทัดเท่านั้น */
+function splitLine(l: string, d: string): string[] {
+  l = l.replace(/\r$/, ''); const f: string[] = [], n = l.length; let i = 0;
+  while (i <= n) {
+    if (i < n && l[i] === '"') {
+      let j = i + 1, b = '';
+      while (j < n) {
+        const ch = l[j];
+        if (ch === '"') {
+          if (j + 1 === n || l[j + 1] === d) break;
+          if (l[j + 1] === '"') { if (j + 2 === n || l[j + 2] === d) { b += '"'; j++; continue; } b += '"'; j += 2; continue; }
+        }
+        b += ch; j++;
+      }
+      f.push(b.trim()); i = j + 2;
+    } else { let j = l.indexOf(d, i); if (j < 0) j = n; f.push(l.slice(i, j).trim()); i = j + 1; }
+  }
+  return f;
+}
 export function parseCsv(text: string): string[][] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   const sample = lines.slice(0, 15).join('\n');
   const cnt = (c: string) => sample.split(c).length - 1;
   const d = [',', '\t', ';', '|'].map((c) => [c, cnt(c)] as [string, number]).sort((a, b) => b[1] - a[1])[0][0];
-  const rows: string[][] = []; let row: string[] = [], cur = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-    else if (c === '"') q = true;
-    else if (c === d) { row.push(cur.trim()); cur = ''; }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur.trim()); cur = ''; if (row.some((x) => x !== '')) rows.push(row); row = []; }
-    else cur += c;
-  }
-  row.push(cur.trim()); if (row.some((x) => x !== '')) rows.push(row);
-  return rows;
+  return lines.map((l) => splitLine(l, d)).filter((r) => r.some((x) => x !== ''));
+}
+/* รายงาน Express "แยกตามคลังสินค้า": แถวหัวคลัง (01 | คลังสำนักงาน) → เติมคอลัมน์รหัสคลังท้ายแถว */
+function injectWh(rows: string[][]): string[][] {
+  let cur = '', n = 0;
+  const out = rows.map((r) => {
+    const c1 = String(r[1] ?? '').trim(), c2 = String(r[2] ?? '').trim();
+    if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,9}$/.test(c1) && c2 && !r.slice(3).some((x) => String(x ?? '').trim())) { cur = c1; n++; }
+    const isHead = r.some((x) => String(x ?? '').trim() === 'รหัสสินค้า');
+    return [...r, isHead ? 'รหัสคลัง' : cur];
+  });
+  return n ? out : rows;
 }
 function detect(rows: any[][]) {
   let hi = 0, best = -1;
   rows.slice(0, 15).forEach((r, i) => { const sc = r.filter((c) => typeof c === 'string' && EXP_COLS.some(([, re]) => re.test(c))).length; if (sc > best) { best = sc; hi = i; } });
   const head = (rows[hi] || []).map((c, i) => String(c || '').trim() || ('คอลัมน์ ' + (i + 1))); const map: Record<string, number> = {};
   EXP_COLS.forEach(([k, re]) => { map[k] = head.findIndex((c, i) => re.test(c) && !Object.values(map).includes(i)); });
+  { const cf = head.findIndex((c) => /ยกไป|carry\s*forward|c\/f|ending\s*bal/i.test(c)); if (cf >= 0 && !Object.entries(map).some(([k, v]) => k !== 'qty' && v === cf)) map.qty = cf; }
   if (map.qty >= 0 && map.qty === map.cost) map.cost = -1;
   return { hi, head, map };
 }
@@ -86,6 +107,7 @@ export async function stockUpdate(sb: any, buf: Uint8Array, filename: string, by
   let rows: string[][];
   try { rows = isExcel(buf) ? sheetRows(buf) : parseCsv(decode(buf)); } catch (e) { return { ok: false, error: 'อ่านไฟล์ไม่ได้: ' + String((e as any)?.message || e).slice(0, 120) }; }
   if (rows.length < 2) return { ok: false, error: 'อ่านไฟล์ไม่ได้ หรือไม่มีข้อมูล (รองรับไฟล์ .xlsx / .xls / .csv / .txt)' };
+  rows = injectWh(rows);
   const { hi, head, map } = detect(rows);
   if (map.code < 0 || map.qty < 0) return { ok: false, error: 'ไม่พบคอลัมน์ "รหัสสินค้า" และ "จำนวนคงเหลือ" ในไฟล์ (หัวตารางที่พบ: ' + head.slice(0, 10).join(' | ') + ')' };
   // load all items
@@ -95,22 +117,24 @@ export async function stockUpdate(sb: any, buf: Uint8Array, filename: string, by
     if (error) return { ok: false, error: 'โหลดสินค้าไม่สำเร็จ: ' + error.message };
     items.push(...(data || [])); if (!data || data.length < 1000) break;
   }
-  const by = new Map<string, any>(); items.forEach((r) => { const c = String(r.data.code || '').trim().toLowerCase(); if (c && !by.has(c)) by.set(c, r); });
+  const by = new Map<string, any>(); items.forEach((r) => { const c = String(r.data.code || '').trim().toLowerCase(); if (c && !by.has(c)) by.set(c, r); const c2 = c.replace(/^\*+/, ''); if (c2 && !by.has(c2)) by.set(c2, r); });
   // aggregate per code (warehouse column)
   let body: any[][] = rows.slice(hi + 1);
   if (map.wh >= 0) {
     const g = new Map<string, any>(), ord: any[] = [];
     body.forEach((r) => { const code = String(r[map.code] ?? '').trim(); if (!code) return; const w = String(r[map.wh] ?? '').trim(); const q = expNum(r[map.qty]); if (q == null) return;
-      let o = g.get(code.toLowerCase()); if (!o) { o = { row: r.slice(), wh: new Map(), tot: 0 }; g.set(code.toLowerCase(), o); ord.push(o); } o.tot += q; if (w) o.wh.set(w, (o.wh.get(w) || 0) + q); });
+      const gk = code.replace(/^\*+/, '').toLowerCase(); let o = g.get(gk); if (!o) { o = { row: r.slice(), wh: new Map(), tot: 0 }; g.set(gk, o); ord.push(o); } o.tot += q; if (w) o.wh.set(w, (o.wh.get(w) || 0) + q); });
     body = ord.map((o) => { const r: any = o.row; r[map.qty] = o.tot; r._wh = [...o.wh.entries()].filter(([, v]: any) => v !== 0).map(([k, v]: any) => k + ':' + (+v.toFixed(4))).join(';'); return r; });
   }
+  const hcode = map.code >= 0 ? String((rows[hi] || [])[map.code] ?? '').trim() : '';
+  if (hcode) body = body.filter((r) => String(r[map.code] ?? '').trim() !== hcode); // หัวตารางพิมพ์ซ้ำทุกหน้า
   const stamp = bangkokDay(), upd: any[] = [], cost: any[] = [], add: any[] = [], writes: Map<string, any> = new Map();
   let same = 0, skip = 0; const seen = new Set<string>();
   for (const r of body as any[]) {
     const code = String(r[map.code] ?? '').trim(); const name = map.name >= 0 ? String(r[map.name] || '').trim() : '';
     if (!code && !name) { skip++; continue; }
     const q = expNum(r[map.qty]), c = map.cost >= 0 ? expNum(r[map.cost]) : null, unit = map.unit >= 0 ? String(r[map.unit] || '').trim() : '';
-    const rec = code ? by.get(code.toLowerCase()) : null;
+    const rec = code ? (by.get(code.toLowerCase()) || by.get(code.replace(/^\*+/, '').toLowerCase())) : null;
     if (rec) {
       if (seen.has(rec.id)) continue; seen.add(rec.id);
       const it = rec.data; const d = { ...it }; const logs: string[] = []; let ch = false;
@@ -128,16 +152,16 @@ export async function stockUpdate(sb: any, buf: Uint8Array, filename: string, by
   }
   const miss = items.filter((r) => r.data.code && !seen.has(r.id)).length;
   // apply
-  let fail = 0; const ids = [...writes.keys()];
-  for (let i = 0; i < ids.length; i += 15) {
-    await Promise.all(ids.slice(i, i + 15).map(async (id) => { const { error } = await sb.from('records').update({ data: writes.get(id), updated_by: byId }).eq('col', 'items').eq('id', id); if (error) fail++; }));
+  let fail = 0;
+  const rowsW: any[] = [...writes.entries()].map(([id, data]) => ({ col: 'items', id, data, updated_by: byId }));
+  for (const a of add) {
+    const d: any = { code: a.code, name: a.name, unit: a.unit, cost: a.cost, stock: a.qty, min: 0, suppliers: [], category: '', stockAsOf: stamp, log: [{ ts: Date.now(), by: byName, text: 'นำเข้าจาก Express ผ่าน LINE (' + filename + ')' }] };
+    if (a.wh) d.stockWh = a.wh; if (a.cost > 0) d.costDate = stamp;
+    rowsW.push({ col: 'items', id: crypto.randomUUID(), data: d, updated_by: byId });
   }
-  for (let i = 0; i < add.length; i += 15) {
-    await Promise.all(add.slice(i, i + 15).map(async (a) => {
-      const d: any = { code: a.code, name: a.name, unit: a.unit, cost: a.cost, stock: a.qty, min: 0, suppliers: [], category: '', stockAsOf: stamp, log: [{ ts: Date.now(), by: byName, text: 'นำเข้าจาก Express ผ่าน LINE (' + filename + ')' }] };
-      if (a.wh) d.stockWh = a.wh; if (a.cost > 0) d.costDate = stamp;
-      const { error } = await sb.from('records').insert({ col: 'items', id: crypto.randomUUID(), data: d, updated_by: byId }); if (error) fail++;
-    }));
+  for (let i = 0; i < rowsW.length; i += 200) {
+    const { error } = await sb.from('records').upsert(rowsW.slice(i, i + 200), { onConflict: 'col,id' });
+    if (error) fail += Math.min(200, rowsW.length - i);
   }
   // settings
   try {
