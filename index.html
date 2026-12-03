@@ -2951,7 +2951,7 @@ ${tr1}
 <tr style="height:${qh(15)}"><td colspan="3"></td><td colspan="5" class="r" style="font-style:italic">THE ATTACHMENT SHEET (S) FOR OUR QUOTATION NUMBER</td><td class="r" style="font-style:italic">${esc(q.no||'')}</td></tr>
 <tr style="height:${qh(22.25)}"><td class="c b bb bt nw">NO.<br>ลำดับ</td><td colspan="8" class="c b bb bt nw">DESCRIPTION<br>รายการ</td></tr>
 ${rowTr({blank:1},13.25)}${ch.map(r=>rowTr(r,13.25,1)).join('')}</tbody></table></div>`).join('');
-  quoteDocHtml._m={rows:rows.slice(),rowsB:rowsB.slice(),c,issued,rev,auth,dt,addr,contact,terms,mob,s};
+  quoteDocHtml._m={rows:rows.slice(),rowsB:rowsB.slice(),p1rows,chunks,wt,pages,CAP1,usedP1,c,issued,rev,auth,dt,addr,contact,terms,mob,s};
   return `${withCss?`<style>${QF_CSS}</style>`:''}<div class="qf">${page1}${page2}</div>`;
 }
 function quoteFile(q){
@@ -2961,95 +2961,105 @@ body{margin:0;padding:0}${QF_CSS}
 @media screen{body{padding:10mm 6mm 5mm 15mm}}
 </style></head><body>${quoteDocHtml(q,false)}</body></html>`;
 }
-/* ---------- ส่งออกใบเสนอราคาเป็น Excel ให้หน้าตาเหมือน PDF (ใช้ ExcelJS) ---------- */
+/* ---------- ส่งออกใบเสนอราคาเป็น Excel ให้หน้าตาเหมือน PDF / ต้นฉบับ (ชีตเดียว ตัดหน้าเหมือน PDF) ---------- */
 const qxImgSize=u=>new Promise(ok=>{ const im=new Image(); im.onload=()=>ok([im.naturalWidth||4,im.naturalHeight||3]); im.onerror=()=>ok([4,3]); im.src=u; });
 async function quoteXlsx(q){
   await loadJs('vendor/exceljs.min.js');
-  quoteDocHtml(q,false); const M=quoteDocHtml._m; const {rows,rowsB,c,issued,rev,auth,dt,addr,contact,terms,mob,s}=M;
+  quoteDocHtml(q,false); const M=quoteDocHtml._m; const {rows,p1rows,chunks,wt,pages,CAP1,usedP1,c,issued,rev,auth,dt,addr,contact,terms,mob,s}=M;
   const wb=new ExcelJS.Workbook(); wb.creator=s.company||'';
-  const FN='Tahoma', F=o=>Object.assign({name:FN,size:10},o||{});
+  const FN='Tahoma', F=o=>Object.assign({name:FN,size:9},o||{});
   const BK={style:'thin',color:{argb:'FF000000'}}, MD={style:'medium',color:{argb:'FF000000'}}, DB={style:'double',color:{argb:'FF000000'}};
-  const mkSheet=(name,widths)=>{ const ws=wb.addWorksheet(name,{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.55,right:.3,top:.4,bottom:.35,header:.2,footer:.2}}}); ws.columns=widths.map(w=>({width:w})); return ws; };
-  const put=(ws,row,c1,c2,val,o)=>{ o=o||{}; if(c2>c1) ws.mergeCells(row,c1,row,c2); const cell=ws.getCell(row,c1); if(val!==undefined&&val!==null&&val!=='') cell.value=val; cell.font=F(o.font); cell.alignment=Object.assign({vertical:'middle',wrapText:true},o.al); if(o.fmt) cell.numFmt=o.fmt; if(o.border) for(let k=c1;k<=c2;k++){ const cc=ws.getCell(row,k); cc.border=Object.assign({},cc.border||{},o.border); } return cell; };
+  const W=[6.66,10.16,13.66,18.16,6.66,10.41,10.33,8.91,13.5];
+  const px=W.map(w=>Math.round(w*7+5)), PXT=px.reduce((a,b)=>a+b,0);
+  const ws=wb.addWorksheet('Quotation',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',scale:90,fitToPage:false,horizontalCentered:false,margins:{left:.59,right:.24,top:.39,bottom:.08,header:0,footer:0}}});
+  ws.columns=W.map(w=>({width:w}));
+  const put=(row,c1,c2,val,o)=>{ o=o||{}; if(c2>c1) ws.mergeCells(row,c1,row,c2); const cell=ws.getCell(row,c1); if(val!==undefined&&val!==null&&val!=='') cell.value=val; cell.font=F(o.font); cell.alignment=Object.assign({vertical:'middle',wrapText:!!o.wrap},o.al); if(o.fmt) cell.numFmt=o.fmt; if(o.border) for(let k=c1;k<=c2;k++){ const cc=ws.getCell(row,k); cc.border=Object.assign({},cc.border||{},o.border); } return cell; };
   const fmtN=v=>Number.isInteger(v)?'#,##0':'#,##0.00';
-  const lines=(t,per)=>Math.max(1,Math.ceil(String(t||'').length/per));
-  const logoId=wb.addImage({base64:QF_LOGO,extension:'png'});
-  const topBlock=(ws,nc,lastCol,logoCol,fs)=>{
-    put(ws,1,1,lastCol,s.company||'',{font:{size:fs||18,bold:true}}); ws.getRow(1).height=26;
-    put(ws,2,1,lastCol,addr); put(ws,3,1,lastCol,contact); ws.getRow(2).height=14; ws.getRow(3).height=14;
-    put(ws,5,1,lastCol,'QUOTATION  / ORDER CONFIRMATION',{font:{size:14,bold:true},al:{horizontal:'center'}}); ws.getRow(5).height=22;
-    ws.addImage(logoId,{tl:{nativeCol:Math.floor(logoCol),nativeColOff:Math.round((logoCol%1)*(ws._lw?ws._lw[Math.floor(logoCol)]:64)*9525),nativeRow:0,nativeRowOff:20000},ext:{width:178,height:40},editAs:'oneCell'});
-  };
-  /* ===== ชีต 1: ใบเสนอราคา หน้าแรก ===== */
-  const ws=mkSheet('Quotation',[6.66,10.16,13.66,18.16,6.66,10.41,10.33,8.91,13.5].map(w=>w*1.4));
-  ws._lw=ws.columns.map(c=>Math.round(c.width*7+5)); topBlock(ws,9,9,6.55);
-  const info=(row,l1,v1,l2,v2,top)=>{ put(ws,row,1,2,l1,{font:{bold:true}}); put(ws,row,3,4,v1,{border:l1?{bottom:BK}:undefined}); put(ws,row,5,6,l2,{font:{bold:true},al:{horizontal:'right'}}); put(ws,row,7,9,v2,{border:{bottom:BK}}); ws.getRow(row).height=lines(String(v1||''),34)>1?26:15; };
-  info(7,'ATTENTION TO:',q.contact||'','QUOTATION NO.:',q.no||'');
-  info(8,'COMPANY NAME:',q.customer||'','DATE :',dt);
-  info(9,'COMPANY ADDRESS:',String(q.address||'').replace(/\n/g,' '),'QUOTED BY :',q.quotedBy||issued);
-  info(10,'','','MOBILE :',q.mobile||'');
-  info(11,'TELEPHONE NO.:',q.customerTel||'','EMAIL :',q.email||s.email||'');
-  let r=12; ws.getRow(r).height=30;
-  const hd=(col,c2,t)=>put(ws,r,col,c2,t,{font:{bold:true},al:{horizontal:'center'},border:{top:MD,bottom:BK}});
-  hd(1,1,'NO.\nลำดับ'); hd(2,4,'DESCRIPTION\nรายการ'); hd(5,5,'UOM\nหน่วย'); hd(6,6,'QUANTITY\nจำนวน'); hd(7,7,'UNIT PRICE\nราคาต่อหน่วย'); hd(8,8,'DISCOUNT\nส่วนลด %'); hd(9,9,'AMOUNT\nราคารวม');
-  r++; put(ws,r,7,7,'Ex-work',{font:{size:9},al:{horizontal:'center'}}); put(ws,r,9,9,'THB',{font:{size:9},al:{horizontal:'center'}}); ws.getRow(r).height=13;
   const num0=v=>{ const x=Number(v); return isFinite(x)?x:0; };
-  rows.forEach(x=>{ r++;
-    if(x.blank){ ws.getRow(r).height=8; return; }
-    const desc=String(x.desc||''), nl=lines(desc,x.b?52:58);
-    put(ws,r,1,1,x.no||'',{font:{bold:true},al:{horizontal:'center',vertical:'top'}});
-    put(ws,r,2,4,desc,{font:{bold:!!x.b},al:{vertical:'top'}});
-    put(ws,r,5,5,x.unit||'',{font:{bold:!!x.b},al:{horizontal:'center',vertical:'top'}});
+  const logoId=wb.addImage({base64:QF_LOGO,extension:'png'});
+  const anchor=(x,rowIdx,yOff)=>{ let rem=x,col=0; while(col<px.length-1&&rem>=px[col]){ rem-=px[col]; col++; } return {nativeCol:col,nativeColOff:Math.round(rem*9525),nativeRow:rowIdx,nativeRowOff:Math.round((yOff||0)*9525)}; };
+  let r=0;
+  const pageHead=(n,first)=>{
+    const top=r+1;
+    r++; put(r,1,9,s.company||'',{font:{size:18,bold:true}}); ws.getRow(r).height=22.5;
+    r++; put(r,1,9,addr); ws.getRow(r).height=first?13.5:12;
+    r++; put(r,1,9,contact); ws.getRow(r).height=first?13.5:12;
+    r++; put(r,1,9,'PAGE NO. : '+n+' of '+pages,{al:{horizontal:'right'}}); ws.getRow(r).height=first?13.5:16.25;
+    r++; put(r,1,9,'QUOTATION  / ORDER CONFIRMATION',{font:{size:14,bold:true},al:{horizontal:'center'}}); ws.getRow(r).height=first?17.5:16.25;
+    ws.addImage(logoId,{tl:anchor(PXT-186,top-1,2),ext:{width:178,height:40},editAs:'oneCell'});
+  };
+  const lines=(t,per)=>Math.max(1,Math.ceil(String(t||'').length/per));
+  /* ===== หน้า 1 ===== */
+  pageHead(1,1);
+  r++; ws.getRow(r).height=12;
+  const info=(l1,v1,l2,v2,top)=>{ r++; put(r,1,2,l1,{font:{bold:true}}); put(r,3,4,v1,{wrap:1,border:l1?{bottom:BK}:undefined}); put(r,5,6,l2,{font:{bold:true},al:{horizontal:'right'}}); put(r,7,9,v2,{border:{bottom:BK}}); ws.getRow(r).height=lines(v1,36)>1?27:13.5; };
+  info('ATTENTION TO:',q.contact||'','QUOTATION NO.:',q.no||'');
+  info('COMPANY NAME:',q.customer||'','DATE :',dt);
+  info('COMPANY ADDRESS:',String(q.address||'').replace(/\n/g,' '),'QUOTED BY :',q.quotedBy||issued);
+  info('','','MOBILE :',q.mobile||'');
+  info('TELEPHONE NO.:',q.customerTel||'','EMAIL :',q.email||s.email||'');
+  r++; ws.getRow(r).height=26;
+  const hd=(c1,c2,t)=>put(r,c1,c2,t,{font:{bold:true,size:8},wrap:1,al:{horizontal:'center'},border:{top:MD,bottom:BK}});
+  hd(1,1,'NO.\nลำดับ'); hd(2,4,'DESCRIPTION\nรายการ'); hd(5,5,'UOM\nหน่วย'); hd(6,6,'QUANTITY\nจำนวน'); hd(7,7,'UNIT PRICE\nราคาต่อหน่วย'); hd(8,8,'DISCOUNT\nส่วนลด %'); hd(9,9,'AMOUNT\nราคารวม');
+  r++; put(r,7,7,'Ex-work',{font:{size:9},al:{horizontal:'center'}}); put(r,9,9,'THB',{font:{size:9},al:{horizontal:'center'}}); ws.getRow(r).height=14;
+  const RH=14;
+  p1rows.forEach(x=>{ r++;
+    if(x.blank){ ws.getRow(r).height=RH; return; }
+    const desc=String(x.desc||''), u=wt(x);
+    put(r,1,1,x.no||'',{font:{bold:true},al:{horizontal:'center',vertical:'top'}});
+    put(r,2,4,desc,{font:{bold:!!x.b},wrap:1,al:{vertical:'top'}});
+    put(r,5,5,x.unit||'',{font:{bold:!!x.b},al:{horizontal:'center',vertical:'top'}});
     const hasQ=x.qty!==undefined&&x.qty!==''&&x.qty!==null; const qn=hasQ&&/^[\d.]+$/.test(String(x.qty))?Number(x.qty):(hasQ?String(x.qty):'');
-    put(ws,r,6,6,qn,{font:{bold:!!x.b},al:{horizontal:'center',vertical:'top'},fmt:typeof qn==='number'?fmtN(qn):undefined});
-    if(x.price!=null) put(ws,r,7,7,num0(x.price),{al:{horizontal:'right',vertical:'top'},fmt:fmtN(num0(x.price))});
-    if(x.amt!=null) put(ws,r,9,9,num0(x.amt),{al:{horizontal:'right',vertical:'top'},fmt:fmtN(num0(x.amt))});
-    ws.getRow(r).height=Math.max(15,13.5*nl+2);
-  });
-  r++; put(ws,r,7,9,'',{border:{top:BK}}); ws.getRow(r).height=6;
-  const tot=(label,val,bold,bb)=>{ r++; put(ws,r,7,8,label,{font:{bold},al:{horizontal:'right'}}); put(ws,r,9,9,val,{font:{bold},al:{horizontal:'right'},fmt:'#,##0.00',border:bb?{bottom:bb}:undefined}); ws.getRow(r).height=15; };
+    put(r,6,6,qn,{font:{bold:!!x.b},al:{horizontal:'center',vertical:'top'},fmt:typeof qn==='number'?fmtN(qn):undefined});
+    if(x.price!=null) put(r,7,7,num0(x.price),{al:{horizontal:'right',vertical:'top'},fmt:fmtN(num0(x.price))});
+    if(x.amt!=null) put(r,9,9,num0(x.amt),{al:{horizontal:'right',vertical:'top'},fmt:fmtN(num0(x.amt))});
+    ws.getRow(r).height=RH*u; });
+  for(let k=usedP1;k<CAP1;k++){ r++; ws.getRow(r).height=RH; }
+  r++; put(r,7,9,'',{border:{top:BK}}); ws.getRow(r).height=RH;
+  const tot=(label,val,bold,bb)=>{ r++; put(r,6,8,label,{font:{bold},al:{horizontal:'right'}}); put(r,9,9,val,{font:{bold},al:{horizontal:'right'},fmt:'#,##0.00',border:bb?{bottom:bb}:undefined}); ws.getRow(r).height=RH; };
   tot('SUB-TOTAL (ราคา)',c.sub,true); tot('DISCOUNT (ส่วนลด)',c.disc||'',false); tot('AMOUNT (ราคาก่อน VAT)',c.net,true,BK); tot('( ราคา VAT '+n0(c.vatRate)+'%)',c.vat,false); tot('SUB-TOTAL (ราคาทั้งสิ้น)',c.total,true,DB);
-  r+=2; put(ws,r,2,3,'- PAYMENT TERMS:',{font:{bold:true}}); put(ws,r,4,4,'1st PAYMENT :'); put(ws,r,5,9,terms[0]||'');
-  r++; put(ws,r,2,4,'    (การชำระเงิน)'); put(ws,r,5,9,terms[1]||'');
-  terms.slice(2).forEach(t=>{ r++; put(ws,r,5,9,t); });
-  r+=2; put(ws,r,2,3,'- DELIVERY LEADTIME :',{font:{bold:true}}); put(ws,r,4,9,q.delivery||'');
-  r++; put(ws,r,2,9,'    (ระยะเวลาส่งของ)');
-  r++; put(ws,r,2,9,'- CANCELLATION CHARGE 50% OF PO PRICE',{font:{bold:true}});
-  r+=2; const sg=r;
-  const box=(row,c1,c2,v,o)=>put(ws,row,c1,c2,v,Object.assign({},o,{border:Object.assign({top:MD,bottom:MD,left:c1===1?MD:BK,right:c2===9?MD:BK},{})}));
-  box(sg,1,3,"Buyer's confirmation of an order",{font:{bold:true},al:{horizontal:'center'}}); box(sg,4,4,'Issued by',{font:{bold:true},al:{horizontal:'center'}}); box(sg,5,6,'Reviewed by',{font:{bold:true},al:{horizontal:'center'}}); box(sg,7,9,'Authorized by',{font:{bold:true},al:{horizontal:'center'}});
-  const sig=(row,v)=>({font:{italic:true,size:12},al:{horizontal:'center'}});
-  box(sg+1,1,3,'',{}); box(sg+1,4,4,issued,sig()); box(sg+1,5,6,rev,sig()); box(sg+1,7,9,auth,{font:{italic:true,size:14},al:{horizontal:'center'}}); ws.getRow(sg+1).height=44;
-  box(sg+2,1,3,'   Name :',{}); box(sg+2,4,4,issued?'('+issued+')':'',{al:{horizontal:'center'}}); box(sg+2,5,6,rev?'('+rev+')':'',{al:{horizontal:'center'}}); box(sg+2,7,9,auth?'('+auth+')':'',{al:{horizontal:'center'}});
-  box(sg+3,1,3,'   Date :',{}); box(sg+3,4,4,mob(q.issuedMobile||String(s.phone||'').split(',')[0]),{al:{horizontal:'center'},font:{size:9}}); box(sg+3,5,6,mob(q.reviewedMobile),{al:{horizontal:'center'},font:{size:9}}); box(sg+3,7,9,mob(q.authMobile||s.signerMobile),{al:{horizontal:'center'},font:{size:9}});
-  box(sg+4,1,3,'Please sign to accept price, terms & conditions',{font:{size:7}}); box(sg+4,4,4,'',{}); box(sg+4,5,6,'',{}); box(sg+4,7,9,'',{});
-  /* ===== ชีต 2: ใบแนบ (รายละเอียด) ===== */
-  if(rowsB.length){
-    const WB=[7,30,3,62,16]; const px=WB.map(w=>Math.round(w*7+5));
-    const w2=mkSheet('Attachment',WB); w2._lw=px; topBlock(w2,5,5,3.8,14);
-    put(w2,6,1,5,'THE ATTACHMENT SHEET (S) FOR OUR QUOTATION NUMBER   '+(q.no||''),{font:{italic:true},al:{horizontal:'right'}});
-    let k=7; w2.getRow(k).height=26;
-    put(w2,k,1,1,'NO.\nลำดับ',{font:{bold:true},al:{horizontal:'center'},border:{top:BK,bottom:BK}}); put(w2,k,2,5,'DESCRIPTION\nรายการ',{font:{bold:true},al:{horizontal:'center'},border:{top:BK,bottom:BK}});
-    k++; w2.getRow(k).height=8;
-    for(const x of rowsB){ k++;
-      const d=x.x;
-      if(x.blank){ w2.getRow(k).height=8; continue; }
-      if(!d){ /* รูปแบบเดิม (ไม่ใช้หัวข้อ) */
-        const desc=String(x.desc||''); put(w2,k,1,1,'',{}); put(w2,k,2,4,desc,{font:{bold:!!x.b},al:{vertical:'top'}});
-        const qq=[x.qty!==undefined&&x.qty!==''?(/^[\d.]+$/.test(String(x.qty))?n0(x.qty):x.qty):'',x.unit||''].filter(Boolean).join(' '); put(w2,k,5,5,qq,{font:{bold:!!x.b}}); w2.getRow(k).height=Math.max(15,13.5*lines(desc,90)+2); continue; }
-      if(d.k==='head'){ put(w2,k,1,1,d.no,{font:{bold:true},al:{horizontal:'center',vertical:'top'}}); put(w2,k,2,4,d.text,{font:{bold:true},al:{vertical:'top'}}); put(w2,k,5,5,d.q,{font:{bold:true},al:{vertical:'top'}}); w2.getRow(k).height=Math.max(15,13.5*lines(d.text,88)+2); }
-      else if(d.k==='detail'){ put(w2,k,2,2,'DETAIL :',{font:{bold:true}}); w2.getRow(k).height=15; }
-      else if(d.k==='kv'){ put(w2,k,2,2,d.key,{font:{bold:true},al:{vertical:'top'}}); put(w2,k,3,3,':',{font:{bold:true},al:{horizontal:'center',vertical:'top'}}); put(w2,k,4,4,d.val,{font:{bold:d.bold},al:{vertical:'top'}}); w2.getRow(k).height=Math.max(15,13.5*lines(d.val,66)+2); }
-      else if(d.k==='item'){ put(w2,k,2,4,d.text,{font:{bold:d.bold},al:{vertical:'top'}}); put(w2,k,5,5,d.q,{font:{bold:d.bold},al:{vertical:'top'}}); w2.getRow(k).height=Math.max(15,13.5*lines(d.text,92)+2); }
+  r++; ws.getRow(r).height=RH;
+  r++; put(r,2,3,'- PAYMENT TERMS:',{font:{bold:true}}); put(r,4,4,'1st PAYMENT :'); put(r,5,9,terms[0]||''); ws.getRow(r).height=RH;
+  r++; put(r,2,4,'    (การชำระเงิน)'); put(r,5,9,terms[1]||''); ws.getRow(r).height=RH;
+  terms.slice(2).forEach(t=>{ r++; put(r,5,9,t); ws.getRow(r).height=RH; });
+  r++; ws.getRow(r).height=RH;
+  r++; put(r,2,3,'- DELIVERY LEADTIME :',{font:{bold:true}}); put(r,4,9,q.delivery||''); ws.getRow(r).height=RH;
+  r++; put(r,2,9,'    (ระยะเวลาส่งของ)'); ws.getRow(r).height=RH;
+  r++; put(r,2,9,'- CANCELLATION CHARGE 50% OF PO PRICE',{font:{bold:true}}); ws.getRow(r).height=RH;
+  const sg=r+1;
+  const box=(row,c1,c2,v,o)=>put(row,c1,c2,v,Object.assign({},o,{border:{top:row===sg||row===sg+1?MD:undefined,bottom:row===sg+4?MD:undefined,left:c1===1?MD:BK,right:c2===9?MD:BK}}));
+  const ctr={al:{horizontal:'center'}};
+  box(sg,1,3,"Buyer's confirmation of an order",{font:{bold:true},...ctr}); box(sg,4,4,'Issued by',{font:{bold:true},...ctr}); box(sg,5,6,'Reviewed by',{font:{bold:true},...ctr}); box(sg,7,9,'Authorized by',{font:{bold:true},...ctr}); ws.getRow(sg).height=12;
+  box(sg+1,1,3,'',{}); box(sg+1,4,4,issued,{font:{italic:true,size:12},...ctr}); box(sg+1,5,6,rev,{font:{italic:true,size:12},...ctr}); box(sg+1,7,9,auth,{font:{italic:true,size:14},...ctr}); ws.getRow(sg+1).height=30.75;
+  box(sg+2,1,3,'   Name :',{}); box(sg+2,4,4,issued?'('+issued+')':'',ctr); box(sg+2,5,6,rev?'('+rev+')':'',ctr); box(sg+2,7,9,auth?'('+auth+')':'',ctr); ws.getRow(sg+2).height=13.5;
+  box(sg+3,1,3,'   Date :',{}); box(sg+3,4,4,mob(q.issuedMobile||String(s.phone||'').split(',')[0]),{...ctr,font:{size:9}}); box(sg+3,5,6,mob(q.reviewedMobile),{...ctr,font:{size:9}}); box(sg+3,7,9,mob(q.authMobile||s.signerMobile),{...ctr,font:{size:9}}); ws.getRow(sg+3).height=13.5;
+  box(sg+4,1,3,'Please sign to accept price, terms & conditions',{font:{size:7}}); box(sg+4,4,4,'',{}); box(sg+4,5,6,'',{}); box(sg+4,7,9,'',{}); ws.getRow(sg+4).height=11;
+  r=sg+4; if(chunks.length) ws.getRow(r).addPageBreak();
+  /* ===== หน้า 2 เป็นต้นไป (ใบแนบ) — ตัดหน้าตามเดียวกับ PDF ===== */
+  for(let ci=0;ci<chunks.length;ci++){
+    pageHead(ci+2,0);
+    r++; put(r,3,8,'THE ATTACHMENT SHEET (S) FOR OUR QUOTATION NUMBER',{font:{italic:true},al:{horizontal:'right'}}); put(r,9,9,q.no||'',{font:{italic:true},al:{horizontal:'right'}}); ws.getRow(r).height=15;
+    r++; put(r,1,1,'NO.\nลำดับ',{font:{bold:true},wrap:1,al:{horizontal:'center'},border:{top:BK,bottom:BK}}); put(r,2,9,'DESCRIPTION\nรายการ',{font:{bold:true},wrap:1,al:{horizontal:'center'},border:{top:BK,bottom:BK}}); ws.getRow(r).height=22.25;
+    r++; ws.getRow(r).height=13.25;
+    for(const x of chunks[ci]){ r++;
+      const u=wt(x), d=x.x; ws.getRow(r).height=13.25*u;
+      if(x.blank) continue;
+      if(!d){ const desc=String(x.desc||''); put(r,2,6,desc,{font:{bold:!!x.b},wrap:1,al:{vertical:'top'}});
+        const qq=[x.qty!==undefined&&x.qty!==''?(/^[\d.]+$/.test(String(x.qty))?n0(x.qty):x.qty):'',x.unit||''].filter(Boolean).join(' '); if(qq) put(r,7,9,qq,{font:{bold:!!x.b},al:{vertical:'top',horizontal:'left'}}); continue; }
+      const T={vertical:'top'};
+      if(d.k==='head'){ put(r,1,1,d.no,{font:{bold:true},al:{horizontal:'center',vertical:'top'}}); put(r,2,6,d.text,{font:{bold:true},wrap:1,al:T}); if(d.q) put(r,7,9,d.q,{font:{bold:true},al:{vertical:'top',horizontal:'left'}}); }
+      else if(d.k==='detail'){ put(r,2,3,'DETAIL :',{font:{bold:true},al:T}); }
+      else if(d.k==='kv'){ put(r,2,3,d.key,{font:{bold:true},al:T}); put(r,4,9,{richText:[{font:F({bold:true}),text:': '},{font:F({bold:d.bold}),text:d.val}]},{wrap:1,al:T}); }
+      else if(d.k==='item'){ put(r,2,6,d.text,{font:{bold:d.bold},wrap:1,al:T}); if(d.q) put(r,7,9,d.q,{font:{bold:d.bold},al:{vertical:'top',horizontal:'left'}}); }
       else if(d.k==='img'){
-        const per=d.per, maxH=d.ih*3.78, maxW=(per>=3?58:86)*3.78; let x0=px[0]+px[1]*0+6+0; x0=px[0]+10; let hh=0; const items=[];
-        for(const u of d.imgs){ const [iw,ih]=await qxImgSize(u); const sc=Math.min(maxH/ih,maxW/iw,1.6); const wpx=Math.round(iw*sc), hpx=Math.round(ih*sc); items.push({u,wpx,hpx}); hh=Math.max(hh,hpx); }
-        let rowTop=0, cx=x0, rowH=0, y=0; const place=[];
-        items.forEach(it=>{ if(cx+it.wpx>px.reduce((a,b)=>a+b,0)-6&&cx>x0){ y+=rowH+6; cx=x0; rowH=0; } place.push({it,cx,y}); cx+=it.wpx+10; rowH=Math.max(rowH,it.hpx); });
-        const totalH=y+rowH+8; w2.getRow(k).height=Math.min(409,totalH*0.75);
-        place.forEach(pl=>{ let rem=pl.cx,col=0; while(col<px.length-1&&rem>=px[col]){ rem-=px[col]; col++; } const id=wb.addImage({base64:pl.it.u,extension:'jpeg'}); w2.addImage(id,{tl:{nativeCol:col,nativeColOff:Math.round(rem*9525),nativeRow:k-1,nativeRowOff:Math.round((pl.y+4)*9525)},ext:{width:pl.it.wpx,height:pl.it.hpx},editAs:'oneCell'}); });
+        const per=d.per, maxH=d.ih*3.78, maxW=(per>=3?58:86)*3.78, x0=px[0]+10; const items=[];
+        for(const u of d.imgs){ const [iw,ih]=await qxImgSize(u); const sc=Math.min(maxH/ih,maxW/iw,1.6); items.push({u,wpx:Math.round(iw*sc),hpx:Math.round(ih*sc)}); }
+        let cx=x0,rowH=0,yy=0; const place=[];
+        items.forEach(it=>{ if(cx+it.wpx>PXT-6&&cx>x0){ yy+=rowH+6; cx=x0; rowH=0; } place.push({it,cx,yy}); cx+=it.wpx+10; rowH=Math.max(rowH,it.hpx); });
+        place.forEach(pl=>{ const id=wb.addImage({base64:pl.it.u,extension:'jpeg'}); ws.addImage(id,{tl:anchor(pl.cx,r-1,pl.yy+3),ext:{width:pl.it.wpx,height:pl.it.hpx},editAs:'oneCell'}); });
       }
     }
+    if(ci<chunks.length-1) ws.getRow(r).addPageBreak();
   }
   return await wb.xlsx.writeBuffer();
 }
