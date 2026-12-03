@@ -412,14 +412,14 @@ function bahtText(v){
 /* ---------- state & storage ---------- */
 window.IS_DESKTOP = false;
 let db=null;
-const S = {items:[],estimates:[],quotes:[],withdrawals:[],moves:[],jobs:[],boms:[],ja:[],po:[],counts:[],settings:null};
+const S = {items:[],estimates:[],quotes:[],withdrawals:[],moves:[],jobs:[],boms:[],ja:[],po:[],counts:[],svc:[],settings:null};
 const defaultSettings = {company:'ZENSOCON (THAILAND) CO., LTD.',address:'',phone:'',taxId:'',vat:7,qPrefix:'QT',ePrefix:'EST',wPrefix:'WD',jPrefix:'JA',terms:'ชำระเงินมัดจำ 50% เมื่อสั่งซื้อ ส่วนที่เหลือชำระเมื่อส่งมอบงาน\nราคานี้ยังไม่รวมค่าขนส่งนอกพื้นที่ปทุมธานี',validDays:30,signer:'',marginDefault:30,priceMode:'divide'};
 let view='home', unsubs=[], loadedTimer=null, ready=false, dbDown=false;
 
 /* ====== ONLINE (Supabase) : persistence ====== */
 const CFG=window.QS_CONFIG||{};
 let SB=null;
-const COLS=['items','estimates','quotes','withdrawals','moves','jobs','boms','ja','po','counts'];
+const COLS=['items','estimates','quotes','withdrawals','moves','jobs','boms','ja','po','counts','svc'];
 const SNAP={settings:'',folders:''}; COLS.forEach(c=>SNAP[c]=new Map());
 const errMsg=e=>(e&&(e.message||e.details||e.code))||String(e);
 const mainOf=s=>{ const m={...s}; delete m.bomFolders; return m; };
@@ -593,7 +593,7 @@ async function startApp(){
 async function logout(){ try{ await SB.auth.signOut(); }catch(e){} location.reload(); }
 
 /* ---------- users & permissions ---------- */
-const MODS=[['items','วัสดุ / สินค้า'],['estimates','ประมาณราคา'],['ja','มอบหมายงาน'],['jobs','งานที่เคยทำ'],['boms','BOM เครื่องจักร'],['quotes','ใบเสนอราคา'],['withdrawals','เบิกของ'],['po','ใบสั่งซื้อ'],['count','ตรวจนับสต๊อก'],['settings','ตั้งค่า']];
+const MODS=[['items','วัสดุ / สินค้า'],['estimates','ประมาณราคา'],['ja','มอบหมายงาน'],['jobs','งานที่เคยทำ'],['boms','BOM เครื่องจักร'],['quotes','ใบเสนอราคา'],['withdrawals','เบิกของ'],['po','ใบสั่งซื้อ'],['count','ตรวจนับสต๊อก'],['svc','Service Report / PM'],['settings','ตั้งค่า']];
 const ROLES={admin:'ผู้ดูแลระบบ — ทำได้ทุกอย่าง และจัดการผู้ใช้',editor:'แก้ไขข้อมูลได้ — ทุกเมนู ยกเว้นตั้งค่า (ดูอย่างเดียว)',viewer:'ดูอย่างเดียว — เปิดดูได้ แก้ไข/ลบไม่ได้',custom:'กำหนดเอง — เลือกสิทธิ์รายเมนู'};
 const LEVELS=[['none','ไม่เห็นเมนูนี้'],['view','ดูอย่างเดียว'],['edit','ดู + แก้ไขได้']];
 const LEVELS_BY={ja:[['none','ไม่เห็นเมนูนี้'],['view','ดูงานที่ได้รับ / ติ๊กเสร็จ / ส่ง PDF (ไม่มอบหมายได้)'],['edit','มอบหมายงานได้ (หัวหน้า) — สร้าง/แก้ไข/ลบ']]};
@@ -605,7 +605,7 @@ function lvl(mod){
   return {none:0,view:1,edit:2}[(CU.perms||{})[mod]||'none']||0;
 }
 const canEdit=m=>lvl(m)>=2, canView=m=>lvl(m)>=1, isAdmin=()=>!!CU&&CU.role==='admin';
-const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count']};
+const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count'],svc:['svc']};
 function allowWrite(col){ if((COL_MOD[col]||[]).some(canEdit)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 function needEdit(mod){ if(canEdit(mod)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 const roleLabel=u=>({admin:'ผู้ดูแลระบบ',editor:'แก้ไขได้',viewer:'ดูอย่างเดียว',custom:'กำหนดเอง'}[u.role]||u.role);
@@ -870,9 +870,9 @@ function whModal(){
 const stockOf = id => num((S.items.find(i=>i.id===id)||{}).stock);
 
 /* ---------- nav ---------- */
-const TABS=[['home','ภาพรวม'],['monitor','มอบหมายงานของฉัน'],['items','วัสดุ / สินค้า'],['lowstock','ของใกล้หมด / ต้องซื้อเพิ่ม'],['estimates','ประมาณราคา'],['ja','มอบหมายงาน'],['jobs','งานที่เคยทำ'],['boms','BOM เครื่องจักร'],['quotes','ใบเสนอราคา'],['withdrawals','เบิกของ'],['po','ใบสั่งซื้อ'],['count','ตรวจนับสต๊อก'],['reports','รายงาน'],['audit','ประวัติการแก้ไข'],['settings','ตั้งค่า'],['users','ผู้ใช้งาน']];
-const TAB_ICON={lowstock:'⚠️',monitor:'📈',ja:'📋',home:'🏠',items:'📦',estimates:'🧮',jobs:'🗂️',boms:'🛠️',quotes:'📄',withdrawals:'📤',po:'🛒',count:'🧾',reports:'📊',audit:'🕵️',settings:'⚙️',users:'👥'};
-const TAB_SHORT={lowstock:'ใกล้หมด',monitor:'งานของฉัน',ja:'มอบหมาย',home:'ภาพรวม',items:'วัสดุ',estimates:'ประมาณราคา',jobs:'งานเก่า',boms:'BOM',quotes:'ใบเสนอ',withdrawals:'เบิกของ',po:'สั่งซื้อ',count:'ตรวจนับ',reports:'รายงาน',audit:'Audit',settings:'ตั้งค่า',users:'ผู้ใช้'};
+const TABS=[['home','ภาพรวม'],['monitor','มอบหมายงานของฉัน'],['items','วัสดุ / สินค้า'],['lowstock','ของใกล้หมด / ต้องซื้อเพิ่ม'],['estimates','ประมาณราคา'],['ja','มอบหมายงาน'],['jobs','งานที่เคยทำ'],['boms','BOM เครื่องจักร'],['quotes','ใบเสนอราคา'],['withdrawals','เบิกของ'],['po','ใบสั่งซื้อ'],['count','ตรวจนับสต๊อก'],['svc','Service Report / PM'],['reports','รายงาน'],['audit','ประวัติการแก้ไข'],['settings','ตั้งค่า'],['users','ผู้ใช้งาน']];
+const TAB_ICON={lowstock:'⚠️',monitor:'📈',ja:'📋',home:'🏠',items:'📦',estimates:'🧮',jobs:'🗂️',boms:'🛠️',quotes:'📄',withdrawals:'📤',po:'🛒',count:'🧾',svc:'🔧',reports:'📊',audit:'🕵️',settings:'⚙️',users:'👥'};
+const TAB_SHORT={lowstock:'ใกล้หมด',monitor:'งานของฉัน',ja:'มอบหมาย',home:'ภาพรวม',items:'วัสดุ',estimates:'ประมาณราคา',jobs:'งานเก่า',boms:'BOM',quotes:'ใบเสนอ',withdrawals:'เบิกของ',po:'สั่งซื้อ',count:'ตรวจนับ',svc:'Service',reports:'รายงาน',audit:'Audit',settings:'ตั้งค่า',users:'ผู้ใช้'};
 function mobilize(root){
   root.querySelectorAll('.tablewrap table').forEach(t=>{
     if(t.closest('.sheet')) return;
@@ -939,7 +939,7 @@ function buildRail(){
     isAdmin()?h('button',{class:'xtra',onclick:prefModal},h('span',null,'🎛 ตั้งค่าการแสดงผล')):null,(typeof SB!=='undefined'&&SB)?h('button',{class:'xtra',onclick:lineModal},h('span',null,'🔔 ผูก LINE')):null,h('button',{class:'xtra',onclick:changeMyPw},h('span',null,'เปลี่ยนรหัสผ่าน')),h('button',{class:'xtra',onclick:logout},h('span',null,'ออกจากระบบ')));
 }
 function updateRail(){
-  const counts={monitor:vja().filter(x=>x.status!=='done'&&(hasAll()||jaMine(x))).length,ja:vja().filter(x=>x.status!=='done').length,jobs:S.jobs.length,boms:S.boms.length,items:S.items.length,estimates:S.estimates.length,quotes:S.quotes.length,withdrawals:vwd().length,po:S.po.filter(p=>!['received','cancelled'].includes(p.status)).length,count:S.counts.filter(c=>c.status!=='applied').length};
+  const counts={monitor:vja().filter(x=>x.status!=='done'&&(hasAll()||jaMine(x))).length,ja:vja().filter(x=>x.status!=='done').length,jobs:S.jobs.length,boms:S.boms.length,items:S.items.length,estimates:S.estimates.length,quotes:S.quotes.length,withdrawals:vwd().length,po:S.po.filter(p=>!['received','cancelled'].includes(p.status)).length,count:S.counts.filter(c=>c.status!=='applied').length,svc:S.svc.filter(c=>c.status!=='final').length};
   document.querySelectorAll('#rail button').forEach(b=>{
     const k=b.dataset.k; if(k===view) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
     const ce=b.querySelector('.count'); if(ce) ce.textContent = counts[k]!=null?counts[k]:'';
@@ -956,7 +956,7 @@ function render(){
   if(view==='home'&&!canHome()) view=homeFb();
   else if(view!=='home'&&!(view==='users'?isAdmin():canView(view))) view=homeFb();
   if(view!=='users'&&!menuOn(view)){ const fv=TABS.find(([k])=>k!=='users'&&menuOn(k)&&(k==='home'?canHome():canView(k))); view=fv?fv[0]:homeFb(); }
-  const fn={monitor:()=>jaBanner(vMonitor()),ja:()=>jaBanner(vJa()),home:()=>jaBanner(vHome()),items:vItems,jobs:vJobs,boms:vBoms,estimates:vEstimates,quotes:vQuotes,withdrawals:vWithdrawals,po:vPo,lowstock:vLow,count:vCount,reports:vReports,audit:vAudit,settings:vSettings,users:vUsers}[view];
+  const fn={monitor:()=>jaBanner(vMonitor()),ja:()=>jaBanner(vJa()),home:()=>jaBanner(vHome()),items:vItems,jobs:vJobs,boms:vBoms,estimates:vEstimates,quotes:vQuotes,withdrawals:vWithdrawals,po:vPo,lowstock:vLow,count:vCount,svc:vSvc,reports:vReports,audit:vAudit,settings:vSettings,users:vUsers}[view];
   const frag=h('div');
   if(dbDown && !window.IS_DESKTOP) frag.append(h('div',{class:'card',style:'margin-bottom:14px;border-color:var(--warn)'},'ฐานข้อมูลใช้ไม่ได้ในมุมมองนี้ ข้อมูลเก็บเฉพาะในเบราว์เซอร์เครื่องนี้ และอาจหายได้ ควรเปิดจากหน้า claude.ai ที่ลงชื่อเข้าใช้แล้ว'));
   frag.append(fn());
@@ -1742,8 +1742,8 @@ async function exportAs(kind,t){
   else if(kind==='csv') await saveFile(base+'.csv',tableCsv(t));
   else await pdfSave(t.html||tableHtml(t),base,t.html?!!t.landscape:t.head.length>6);
 }
-function previewDoc(getT){
-  const t=getT(); if(!t||(!t.html&&!(t.rows&&t.rows.length))){ toast('ไม่มีข้อมูลให้ดูตัวอย่าง'); return; }
+async function previewDoc(getT){
+  const t=await getT(); if(!t||(!t.html&&!(t.rows&&t.rows.length))){ toast('ไม่มีข้อมูลให้ดูตัวอย่าง'); return; }
   const html=t.html||tableHtml(t), base=String(t.name||t.title||'export').replace(/[\\/:*?"<>|]/g,'_'), land=t.html?!!t.landscape:(t.head||[]).length>6;
   const bg=h('div',{class:'modal-bg',style:'z-index:80;align-items:center'});
   const done=()=>{ bg.remove(); document.removeEventListener('keydown',esc,true); };
@@ -1757,7 +1757,7 @@ function previewDoc(getT){
   document.body.append(bg);
 }
 function exportBtns(getT){
-  const mk=(k,l)=>h('button',{class:'btn small',title:'ส่งออกเป็น '+l,onclick:async()=>{ const t=getT(); if(!t||(!t.html&&!t.rows.length)){ toast('ไม่มีข้อมูลให้ส่งออก'); return; } await exportAs(k,t); }},l);
+  const mk=(k,l)=>h('button',{class:'btn small',title:'ส่งออกเป็น '+l,onclick:async()=>{ const t=await getT(); if(!t||(!t.html&&!(t.rows&&t.rows.length))){ toast('ไม่มีข้อมูลให้ส่งออก'); return; } await exportAs(k,t); }},l);
   return h('span',{style:'display:inline-flex;gap:4px;align-items:center;margin-right:auto'},h('button',{class:'btn small primary',title:'ดูตัวอย่างเอกสารก่อนพิมพ์',onclick:()=>previewDoc(getT)},'👁 ตัวอย่าง'),h('span',{class:'hint'},'ส่งออก:'),mk('xlsx','Excel'),mk('csv','CSV'),mk('pdf','PDF'));
 }
 function modalExport(getT){ const f=document.querySelector('#layer .modal footer'); if(f) f.prepend(exportBtns(getT)); }
@@ -3679,6 +3679,170 @@ const thMonth=k=>{ const [y,m]=k.split('-'); return ['','ม.ค.','ก.พ.','�
 
 /* ---------- Audit log ---------- */
 let audQ='', audCol='';
+/* ====================== Service Report / PM ====================== */
+const SVC_TYPES={pm:'PM — บำรุงรักษาเชิงป้องกัน',repair:'ซ่อม / Breakdown',inspect:'ตรวจเช็ค / Inspection',install:'ติดตั้ง / Commissioning',other:'อื่นๆ'};
+const SVC_TYPE_SHORT={pm:'PM',repair:'ซ่อม',inspect:'ตรวจเช็ค',install:'ติดตั้ง',other:'อื่นๆ'};
+const SVC_MS={ok:'ใช้งานได้ปกติ',cond:'ใช้งานได้ แต่ต้องติดตามต่อ',down:'หยุดใช้งาน / รอดำเนินการต่อ'};
+const SVC_CK={ok:'ปกติ',adj:'ปรับแต่ง',rep:'เปลี่ยนอะไหล่',bad:'ผิดปกติ',na:'N/A'};
+const SVC_PH={before:'ก่อนดำเนินการ',during:'ระหว่างดำเนินการ',after:'หลังดำเนินการ',other:'อื่นๆ'};
+const SVC_MODE={used:'ใช้แล้ว (ตัดสต๊อก)',wd:'ต้องเบิก',po:'ต้องสั่งซื้อ'};
+const SVC_PM_DEFAULT=['ทำความสะอาดตู้คอนโทรล / ฟิลเตอร์ / พัดลมระบายความร้อน','ตรวจขั้วต่อสาย แรงขันเทอร์มินอล สภาพสายไฟ','ตรวจ PLC / HMI / ไดรฟ์ ไฟสถานะและ Alarm ย้อนหลัง','ตรวจเซนเซอร์ / สวิตช์จำกัดระยะ / ตำแหน่งติดตั้ง','ตรวจกระบอกลม วาล์ว ท่อลม และแรงดันลม','ตรวจมอเตอร์ เกียร์ สายพาน โซ่ และหล่อลื่น','ตรวจระบบความปลอดภัย (E-Stop / Safety / ม่านแสง)','สำรองโปรแกรม PLC / HMI / พารามิเตอร์ไดรฟ์','ทดสอบเดินเครื่องและตรวจรับร่วมกับลูกค้า'];
+const SVC_IMG=new Map(); /* path|id -> dataURL */
+const blobUrl=b=>new Promise(ok=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.readAsDataURL(b); });
+async function svcImg(p){
+  if(!p||!p.path) return SVC_IMG.get(p&&p.id)||'';
+  if(SVC_IMG.has(p.path)) return SVC_IMG.get(p.path);
+  try{ const {data,error}=await SB.storage.from('ja-files').download(p.path); if(error) throw error; const u=await blobUrl(data); SVC_IMG.set(p.path,u); return u; }catch(e){ return ''; }
+}
+const svcHours=d=>{ const a=String(d.timeIn||'').split(':'), b=String(d.timeOut||'').split(':'); if(a.length<2||b.length<2) return ''; let m=(+b[0]*60+ +b[1])-(+a[0]*60+ +a[1]); if(m<0) m+=1440; return (m/60).toFixed(1).replace(/\.0$/,''); };
+const svcBlank=()=>({id:uid(),no:'',type:'pm',date:today(),customer:'',site:'',machine:'',serial:'',contact:'',contactTel:'',engineers:logBy(),timeIn:'',timeOut:'',problem:'',findings:'',tasks:[],checklist:[],parts:[],photos:[],summary:'',recommend:'',machineStatus:'ok',nextPm:'',custName:'',custTitle:'',sigTech:'',sigCust:'',status:'draft'});
+
+function vSvc(){
+  const el=h('div',null,h('h1',null,'Service Report / PM'),h('p',{class:'sub'},'รายงานบริการหน้างานลูกค้า: งาน PM / ซ่อม พร้อมรูปภาพ รายการอะไหล่ และใบเซ็นรับงาน — ส่งออกเป็น PDF ได้'));
+  let q='',ty='';
+  const body=h('div');
+  const draw=()=>{
+    const ql=q.trim().toLowerCase();
+    const ls=[...S.svc].filter(r=>(!ty||r.type===ty)&&(!ql||[r.no,r.customer,r.machine,r.serial,r.site,r.engineers].join(' ').toLowerCase().includes(ql))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.no||'').localeCompare(a.no||''));
+    body.replaceChildren(ls.length?h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง / Serial','ช่าง','รูป','สถานะ'].map(t=>h('th',null,t))),
+      ...ls.map(r=>h('tr',{style:'cursor:pointer',onclick:()=>svcModal(r)},h('td',{class:'mono'},r.no),h('td',null,thDate(r.date)),h('td',null,SVC_TYPE_SHORT[r.type]||''),h('td',null,r.customer||'-'),h('td',null,[r.machine,r.serial].filter(Boolean).join(' / ')||'-'),h('td',null,r.engineers||'-'),h('td',{class:'num'},(r.photos||[]).length),h('td',null,r.status==='final'?'ส่งมอบแล้ว':'ร่าง'))))))
+      :h('div',{class:'tablewrap'},h('div',{class:'empty'},'ยังไม่มีรายงาน')));
+  };
+  el.append(h('div',{class:'bar'},canEdit('svc')?h('button',{class:'btn primary',onclick:()=>svcModal()},'+ สร้าง Service Report'):null,
+    h('input',{type:'search',placeholder:'ค้นหา เลขที่ / ลูกค้า / เครื่อง / Serial',style:'max-width:320px','aria-label':'ค้นหา',oninput:e=>{ q=e.target.value; draw(); }}),
+    h('select',{style:'width:auto','aria-label':'ประเภทงาน',onchange:e=>{ ty=e.target.value; draw(); }},h('option',{value:''},'ทุกประเภท'),...Object.entries(SVC_TYPE_SHORT).map(([k,v])=>h('option',{value:k},v))),
+    exportBtns(tSvcList)),body);
+  draw(); return el;
+}
+function tSvcList(){ return {name:'ServiceReport '+nowStamp(),title:'รายการ Service Report / PM',head:['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง','Serial','ช่าง','สถานะเครื่อง'],rows:[...S.svc].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(r=>[r.no||'',r.date||'',SVC_TYPE_SHORT[r.type]||'',r.customer||'',r.machine||'',r.serial||'',r.engineers||'',SVC_MS[r.machineStatus]||''])}; }
+
+function sigPad(initial,onChange){
+  const cv=h('canvas',{width:520,height:150,style:'width:100%;max-width:420px;height:120px;border:1px dashed var(--line,#999);border-radius:8px;background:#fff;touch-action:none'});
+  const cx=cv.getContext('2d'); cx.lineWidth=2.2; cx.lineCap='round'; cx.strokeStyle='#111';
+  if(initial){ const im=new Image(); im.onload=()=>cx.drawImage(im,0,0,cv.width,cv.height); im.src=initial; }
+  let down=false; const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
+  cv.addEventListener('pointerdown',e=>{ down=true; cv.setPointerCapture(e.pointerId); const [x,y]=pos(e); cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+.1,y+.1); cx.stroke(); });
+  cv.addEventListener('pointermove',e=>{ if(!down) return; const [x,y]=pos(e); cx.lineTo(x,y); cx.stroke(); });
+  const up=()=>{ if(!down) return; down=false; onChange(cv.toDataURL('image/png')); };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  return h('div',null,cv,h('div',null,h('button',{class:'btn small',type:'button',onclick:()=>{ cx.clearRect(0,0,cv.width,cv.height); onChange(''); }},'ล้างลายเซ็น')));
+}
+
+async function tSvc(d){
+  const imgs=await Promise.all((d.photos||[]).map(p=>svcImg(p)));
+  const co=S.settings||{}; const e=esc;
+  const css=`@page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}body{margin:0;font-family:'Century Gothic','Sarabun','IBM Plex Sans Thai',sans-serif;font-size:9.5pt;color:#111;line-height:1.35}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #000;padding-bottom:3mm}.co{font-size:16pt;font-weight:700}.sm{font-size:8pt}.hd img{height:11mm}
+.ti{text-align:center;font-size:15pt;font-weight:700;margin:3mm 0 1mm}.tn{text-align:center;margin-bottom:3mm}
+h3{font-size:10pt;margin:4mm 0 1.2mm;padding:1mm 2mm;background:#eef2f6;border-left:3px solid #1d4f8c;break-after:avoid}
+table{width:100%;border-collapse:collapse}tr{break-inside:avoid}td,th{border:1px solid #888;padding:1mm 2mm;vertical-align:top;text-align:left}th{background:#f3f3f3;font-size:8.5pt}.k{width:20%;background:#fafafa;font-weight:700}.c{text-align:center}.r{text-align:right}
+.box{border:1px solid #888;padding:2mm;min-height:10mm;white-space:pre-wrap}.ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.ph figure{margin:0;border:1px solid #888;padding:1.5mm;break-inside:avoid}.ph img{width:100%;height:58mm;object-fit:contain;background:#f6f6f6}.ph figcaption{font-size:8.5pt;margin-top:1mm}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:5mm;break-inside:avoid}.sg div{border:1px solid #888;padding:2mm;text-align:center}.sg img{height:20mm;max-width:100%}.sg .l{height:20mm;display:flex;align-items:center;justify-content:center}
+.st{display:inline-block;padding:.5mm 3mm;border:1px solid #333;border-radius:3mm;font-weight:700}`;
+  const row=(a,b,c2,d2)=>`<tr><td class="k">${a}</td><td>${e(b||'')}</td><td class="k">${c2}</td><td>${e(d2||'')}</td></tr>`;
+  const hrs=svcHours(d);
+  const partsTbl=m=>{ const L=(d.parts||[]).filter(p=>p.mode===m); if(!L.length) return ''; return `<h3>${m==='used'?'อะไหล่ / วัสดุที่ใช้ในงานนี้ (ใช้แล้ว)':m==='wd'?'รายการที่ต้องเบิกจากสต๊อก':'รายการที่ต้องสั่งซื้อ'}</h3><table><tr><th class="c" style="width:7%">#</th><th style="width:20%">รหัส</th><th>รายการ</th><th class="c" style="width:10%">จำนวน</th><th class="c" style="width:10%">หน่วย</th><th style="width:22%">หมายเหตุ</th></tr>${L.map((p,i)=>`<tr><td class="c">${i+1}</td><td>${e(p.code||'')}</td><td>${e(p.name||'')}</td><td class="r">${n0(p.qty)}</td><td class="c">${e(p.unit||'')}</td><td>${e(p.remark||'')}</td></tr>`).join('')}</table>`; };
+  const tasks=(d.tasks||[]).filter(t=>String(t.text||'').trim());
+  const ck=(d.checklist||[]).filter(c=>String(c.t||'').trim());
+  const photos=(d.photos||[]).map((p,i)=>({p,u:imgs[i]})).filter(x=>x.u);
+  const sub=d.type==='pm'?'PREVENTIVE MAINTENANCE REPORT':'SERVICE REPORT';
+  const html=`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${e(d.no)}</title><style>@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');${css}</style></head><body>
+<div class="hd"><div><div class="co">${e(co.company||'')}</div><div class="sm">${e(String(co.address||'').replace(/\n/g,' '))}</div><div class="sm">${[co.phone?'Tel : '+e(co.phone):'',co.email?'E-mail : '+e(co.email):''].filter(Boolean).join(' ')}</div></div><img src="${QF_LOGO}" alt=""></div>
+<div class="ti">${sub}</div><div class="tn">เลขที่ ${e(d.no||'')} &nbsp;·&nbsp; วันที่ ${e(thDate(d.date))}</div>
+<h3>1. ข้อมูลงานบริการ</h3><table>${row('ลูกค้า',d.customer,'ประเภทงาน',SVC_TYPES[d.type])}${row('สถานที่ / หน้างาน',d.site,'ช่างผู้ให้บริการ',d.engineers)}${row('เครื่อง / อุปกรณ์',d.machine,'Serial No.',d.serial)}${row('ผู้ติดต่อฝั่งลูกค้า',[d.contact,d.contactTel].filter(Boolean).join(' / '),'เวลาเข้า – ออก',[d.timeIn,d.timeOut].filter(Boolean).join(' – ')+(hrs?' ('+hrs+' ชม.)':''))}</table>
+${d.problem?`<h3>2. อาการ / สิ่งที่ลูกค้าแจ้ง</h3><div class="box">${e(d.problem)}</div>`:''}
+${d.findings?`<h3>3. ผลการตรวจสอบ / สาเหตุที่พบ</h3><div class="box">${e(d.findings)}</div>`:''}
+${tasks.length?`<h3>4. งานที่ดำเนินการ</h3><table>${tasks.map((t,i)=>`<tr><td class="c" style="width:7%">${i+1}</td><td style="white-space:pre-wrap">${e(t.text)}</td></tr>`).join('')}</table>`:''}
+${ck.length?`<h3>5. รายการตรวจเช็ค (Checklist)</h3><table><tr><th class="c" style="width:7%">#</th><th>รายการ</th><th class="c" style="width:16%">ผล</th><th style="width:26%">หมายเหตุ</th></tr>${ck.map((c,i)=>`<tr><td class="c">${i+1}</td><td>${e(c.t)}</td><td class="c">${e(SVC_CK[c.st]||'')}</td><td>${e(c.remark||'')}</td></tr>`).join('')}</table>`:''}
+${partsTbl('used')}${partsTbl('wd')}${partsTbl('po')}
+${photos.length?`<h3>6. รูปภาพประกอบ</h3><div class="ph">${photos.map((x,i)=>`<figure><img src="${x.u}" alt=""><figcaption><b>รูปที่ ${i+1}</b> [${e(SVC_PH[x.p.phase]||'')}] ${e(x.p.cap||'')}</figcaption></figure>`).join('')}</div>`:''}
+<div style="break-inside:avoid"><h3>7. สรุปผลและข้อเสนอแนะ</h3><div class="box">${e(d.summary||'-')}</div>${d.recommend?`<div class="box" style="margin-top:2mm"><b>ข้อเสนอแนะ:</b> ${e(d.recommend)}</div>`:''}
+<p>สถานะเครื่องหลังเสร็จงาน: <span class="st">${e(SVC_MS[d.machineStatus]||'')}</span>${d.nextPm?' &nbsp; กำหนด PM ครั้งถัดไป: <b>'+e(thDate(d.nextPm))+'</b>':''}</p>
+<div class="sg"><div><b>ผู้ให้บริการ (ช่าง)</b><div class="l">${d.sigTech?`<img src="${d.sigTech}" alt="">`:''}</div>(${e(d.engineers||'')})<br>${e(thDate(d.date))}</div><div><b>ผู้รับบริการ (ลูกค้า) — ยืนยันรับงาน</b><div class="l">${d.sigCust?`<img src="${d.sigCust}" alt="">`:''}</div>(${e(d.custName||'')}) ${e(d.custTitle||'')}<br>${e(thDate(d.date))}</div></div></div>
+</body></html>`;
+  return {name:'ServiceReport '+(d.no||''),title:'Service Report '+(d.no||''),html,landscape:false};
+}
+
+async function svcMake(kind,d){
+  if(!(await svcSave(d,true))) return;
+  const job=[d.no,d.customer,d.machine].filter(Boolean).join(' / ');
+  if(kind==='wd'){
+    if(!canEdit('withdrawals')){ toast('คุณไม่มีสิทธิ์สร้างใบเบิก'); return; }
+    const L=(d.parts||[]).filter(p=>(p.mode==='used'||p.mode==='wd')&&num(p.qty)>0);
+    if(!L.length){ toast('ไม่มีรายการ "ใช้แล้ว / ต้องเบิก"'); return; }
+    const lines=L.map(p=>p.itemId?{itemId:p.itemId,code:p.code||'',name:p.name,unit:p.unit||'',qty:num(p.qty),cost:num(p.cost)}:{itemId:'',free:true,code:p.code||'',name:p.name,unit:p.unit||'',qty:num(p.qty),cost:0});
+    closeModal(); view='withdrawals'; render(); withdrawModal({job,note:'เบิกจาก Service Report '+d.no,lines,freeCount:lines.filter(l=>l.free).length});
+  } else {
+    if(!canEdit('po')){ toast('คุณไม่มีสิทธิ์สร้างใบสั่งซื้อ'); return; }
+    const L=(d.parts||[]).filter(p=>p.mode==='po'&&num(p.qty)>0);
+    if(!L.length){ toast('ไม่มีรายการ "ต้องสั่งซื้อ"'); return; }
+    const pre=S.settings.poPrefix||'PO';
+    closeModal(); view='po'; render();
+    poModal({id:uid(),no:nextNo(pre,S.po),date:today(),supplier:'',status:'draft',job,note:'สั่งซื้อจาก Service Report '+d.no,lines:L.map(p=>({k:uid(),itemId:p.itemId||'',free:!p.itemId,code:p.code||'',name:p.name,unit:p.unit||'',qty:num(p.qty),price:num(p.cost),recv:0,sup:''}))});
+  }
+}
+async function svcSave(d,quiet){
+  if(!String(d.customer||'').trim()){ toast('กรอกชื่อลูกค้าก่อน'); return false; }
+  const isNew=!S.svc.some(x=>x.id===d.id); const pre=S.settings.svcPrefix||'SR';
+  if(!d.no||isNew) d.no=await freshNo(pre,S.svc,d.no||nextNo(pre,S.svc));
+  const rec=strip(d); rec.photos=(d.photos||[]).map(p=>({id:p.id,path:p.path,cap:p.cap||'',phase:p.phase||'after'}));
+  rec.parts=(d.parts||[]).map(p=>({...p,qty:num(p.qty),cost:num(p.cost)}));
+  if(!(await put('svc',d.id,rec))) return false;
+  if(!quiet) toast('บันทึกแล้ว'); return true;
+}
+function svcModal(src){
+  const isNew=!src; const d=src?JSON.parse(JSON.stringify(src)):svcBlank();
+  const ed=canEdit('svc'); const dis=!ed;
+  const F=(l,k,type,extra)=>h('div',{class:'field'},h('label',{for:'sv_'+k},l),h('input',{id:'sv_'+k,type:type||'text',value:d[k]||'',disabled:dis,...(extra||{}),oninput:e=>d[k]=e.target.value}));
+  const T=(l,k,rows,ph)=>h('div',{class:'field'},h('label',{for:'sv_'+k},l),h('textarea',{id:'sv_'+k,rows:rows||3,placeholder:ph||'',disabled:dis,oninput:e=>d[k]=e.target.value},d[k]||''));
+  const SEL=(l,k,obj)=>h('div',{class:'field'},h('label',{for:'sv_'+k},l),h('select',{id:'sv_'+k,disabled:dis,onchange:e=>{ d[k]=e.target.value; if(k==='type'&&d.type==='pm'&&!d.checklist.length){ d.checklist=SVC_PM_DEFAULT.map(t=>({t,st:'ok',remark:''})); drawCk(); } }},...Object.entries(obj).map(([v,t])=>h('option',{value:v,selected:d[k]===v},t))));
+  /* ---- งานที่ทำ ---- */
+  const taskBox=h('div'); const drawTasks=()=>{ taskBox.replaceChildren(...d.tasks.map((t,i)=>h('div',{style:'display:flex;gap:6px;margin-bottom:6px;align-items:flex-start'},h('span',{class:'mono',style:'padding-top:8px;min-width:22px'},(i+1)+'.'),h('textarea',{rows:2,style:'flex:1','aria-label':'งานที่ทำ '+(i+1),placeholder:'ทำอะไรไปบ้าง เช่น เปลี่ยนเซนเซอร์ PZ-G61 ตัวที่ 2 ปรับระยะ 5 มม. ทดสอบเดินเครื่องปกติ',disabled:dis,oninput:e=>t.text=e.target.value},t.text||''),ed?h('button',{class:'btn small danger',type:'button','aria-label':'ลบ',onclick:()=>{ d.tasks.splice(i,1); drawTasks(); }},'ลบ'):null)),ed?h('button',{class:'btn small',type:'button',onclick:()=>{ d.tasks.push({text:''}); drawTasks(); }},'+ เพิ่มงานที่ทำ'):null); };
+  /* ---- checklist ---- */
+  const ckBox=h('div'); const drawCk=()=>{ ckBox.replaceChildren(...(d.checklist.length?[h('div',{class:'tablewrap'},h('table',null,h('tr',null,h('th',null,'รายการ'),h('th',null,'ผล'),h('th',null,'หมายเหตุ'),h('th',null,'')),...d.checklist.map((c,i)=>h('tr',null,h('td',null,h('input',{value:c.t,disabled:dis,'aria-label':'รายการ',oninput:e=>c.t=e.target.value})),h('td',null,h('select',{style:'width:auto',disabled:dis,'aria-label':'ผล',onchange:e=>c.st=e.target.value},...Object.entries(SVC_CK).map(([v,t])=>h('option',{value:v,selected:c.st===v},t)))),h('td',null,h('input',{value:c.remark||'',disabled:dis,'aria-label':'หมายเหตุ',oninput:e=>c.remark=e.target.value})),h('td',null,ed?h('button',{class:'btn small danger',type:'button','aria-label':'ลบ',onclick:()=>{ d.checklist.splice(i,1); drawCk(); }},'ลบ'):null)))))]:[]),
+    ed?h('div',{class:'bar'},h('button',{class:'btn small',type:'button',onclick:()=>{ d.checklist.push({t:'',st:'ok',remark:''}); drawCk(); }},'+ เพิ่มหัวข้อ'),h('button',{class:'btn small',type:'button',onclick:()=>{ if(d.checklist.length&&!confirm('แทนที่รายการตรวจเช็คเดิมด้วยแม่แบบ PM?')) return; d.checklist=SVC_PM_DEFAULT.map(t=>({t,st:'ok',remark:''})); drawCk(); }},'ใช้แม่แบบ PM มาตรฐาน')):null); };
+  /* ---- อะไหล่ ---- */
+  const partBox=h('div'); const drawParts=()=>{ partBox.replaceChildren(...(d.parts.length?[h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['รหัส','รายการ','จำนวน','หน่วย','สถานะ','คงเหลือ','หมายเหตุ',''].map(t=>h('th',null,t))),
+      ...d.parts.map((p,i)=>h('tr',null,h('td',null,h('input',{value:p.code||'',style:'min-width:90px',disabled:dis,'aria-label':'รหัส',oninput:e=>p.code=e.target.value})),h('td',null,h('input',{value:p.name||'',style:'min-width:200px',disabled:dis,'aria-label':'รายการ',oninput:e=>p.name=e.target.value})),
+        h('td',null,h('input',{type:'number',step:'any',value:p.qty,style:'width:80px',disabled:dis,'aria-label':'จำนวน',oninput:e=>{ p.qty=e.target.value; }})),h('td',null,h('input',{value:p.unit||'',style:'width:70px',disabled:dis,'aria-label':'หน่วย',oninput:e=>p.unit=e.target.value})),
+        h('td',null,h('select',{style:'width:auto',disabled:dis,'aria-label':'สถานะ',onchange:e=>p.mode=e.target.value},...Object.entries(SVC_MODE).map(([v,t])=>h('option',{value:v,selected:p.mode===v},t)))),
+        h('td',{class:'num'},p.itemId?n0(stockOf(p.itemId)):'-'),h('td',null,h('input',{value:p.remark||'',style:'min-width:120px',disabled:dis,'aria-label':'หมายเหตุ',oninput:e=>p.remark=e.target.value})),h('td',null,ed?h('button',{class:'btn small danger',type:'button','aria-label':'ลบ',onclick:()=>{ d.parts.splice(i,1); drawParts(); }},'ลบ'):null)))))]:[]));};
+  /* ---- รูป ---- */
+  const phBox=h('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px'});
+  const drawPh=()=>{ phBox.replaceChildren(...d.photos.map((p,i)=>{ const im=h('img',{alt:'รูปที่ '+(i+1),style:'width:100%;height:150px;object-fit:cover;border-radius:8px;background:#eee'}); svcImg(p).then(u=>{ if(u) im.src=u; });
+    return h('div',{class:'card',style:'padding:8px'},im,h('select',{style:'width:100%;margin-top:6px',disabled:dis,'aria-label':'ช่วงเวลา',onchange:e=>p.phase=e.target.value},...Object.entries(SVC_PH).map(([v,t])=>h('option',{value:v,selected:(p.phase||'after')===v},t))),
+      h('textarea',{rows:2,style:'width:100%;margin-top:6px',placeholder:'ข้อความอธิบายรูป เช่น เซนเซอร์ที่เสียก่อนเปลี่ยน',disabled:dis,'aria-label':'คำอธิบายรูป',oninput:e=>p.cap=e.target.value},p.cap||''),
+      ed?h('button',{class:'btn small danger',type:'button',style:'margin-top:6px',onclick:()=>{ d.photos.splice(i,1); drawPh(); }},'ลบรูป'):null); })); };
+  const fileIn=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none','aria-label':'เลือกรูป'});
+  fileIn.onchange=async()=>{ const fs=[...fileIn.files]; fileIn.value=''; if(!fs.length) return; toast('กำลังอัปโหลด '+fs.length+' รูป…');
+    for(const f of fs.slice(0,30)){ try{ const blob=await imgBlob(f,1600); const id=uid(); const path='svc/'+d.id+'/'+id+'.jpg'; const {error}=await SB.storage.from('ja-files').upload(path,blob,{contentType:'image/jpeg'}); if(error) throw error; SVC_IMG.set(path,await blobUrl(blob)); d.photos.push({id,path,cap:'',phase:'after'}); }catch(e){ toast('อัปโหลดรูปไม่สำเร็จ: '+errMsg(e)); } }
+    drawPh(); };
+  drawTasks(); drawCk(); drawParts(); drawPh();
+  const partAdd=ed?h('div',{class:'bar',style:'margin-top:8px'},h('div',{style:'min-width:280px'},itemPicker(it=>{ const q=1; d.parts.push({k:uid(),itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:q,cost:num(it.cost)||minPrice(it),mode:stockOf(it.id)>=q?'used':'po',remark:''}); drawParts(); },'+ เลือกอะไหล่จากฐานวัสดุ (คงเหลือในสต๊อกจะแสดงให้)')),
+    h('button',{class:'btn small',type:'button',onclick:()=>{ d.parts.push({k:uid(),itemId:'',code:'',name:'',unit:'',qty:1,cost:0,mode:'po',remark:''}); drawParts(); }},'+ รายการที่ไม่มีในฐานวัสดุ')):null;
+  const body=h('div',null,
+    h('div',{class:'grid g4'},SEL('ประเภทงาน','type',SVC_TYPES),F('วันที่','date','date'),F('เวลาเข้าหน้างาน','timeIn','time'),F('เวลาออก','timeOut','time')),
+    h('div',{class:'grid g4',style:'margin-top:10px'},F('ลูกค้า / บริษัท *','customer'),F('สถานที่ / หน้างาน','site'),F('เครื่อง / อุปกรณ์','machine'),F('Serial No.','serial')),
+    h('div',{class:'grid g4',style:'margin-top:10px'},F('ผู้ติดต่อฝั่งลูกค้า','contact'),F('เบอร์ติดต่อ','contactTel','tel'),F('ช่างผู้ให้บริการ','engineers'),SEL('สถานะ','status',{draft:'ร่าง',final:'ส่งมอบแล้ว'})),
+    h('h2',{style:'margin-top:16px'},'อาการ / ผลตรวจ'),h('div',{class:'grid g2'},T('อาการ / สิ่งที่ลูกค้าแจ้ง','problem',3),T('ผลการตรวจสอบ / สาเหตุที่พบ','findings',3)),
+    h('h2',{style:'margin-top:16px'},'งานที่ดำเนินการ (ทำอะไรไปบ้าง)'),taskBox,
+    h('h2',{style:'margin-top:16px'},'รายการตรวจเช็ค (Checklist)'),ckBox,
+    h('h2',{style:'margin-top:16px'},'อะไหล่ / วัสดุ'),h('p',{class:'hint'},'ใช้แล้ว = ตัดสต๊อกผ่านใบเบิก · ต้องเบิก = มีในสต๊อกแต่ยังไม่ได้เบิก · ต้องสั่งซื้อ = ไม่มี/ไม่พอ ใน PDF แยกเป็น 3 ตารางให้'),partBox,partAdd,
+    ed?h('div',{class:'bar',style:'margin-top:8px'},canEdit('withdrawals')?h('button',{class:'btn',type:'button',onclick:()=>svcMake('wd',d)},'🧾 สร้างใบเบิก (ใช้แล้ว + ต้องเบิก)'):null,canEdit('po')?h('button',{class:'btn',type:'button',onclick:()=>svcMake('po',d)},'🛒 สร้างใบสั่งซื้อ (ต้องสั่ง)'):null):null,
+    h('h2',{style:'margin-top:16px'},'รูปภาพประกอบ'),h('p',{class:'hint'},'ถ่ายจากมือถือหรือเลือกจากเครื่องได้หลายรูป ย่อขนาดอัตโนมัติ ใส่ข้อความกำกับแต่ละรูป'),phBox,
+    ed?h('div',{class:'bar',style:'margin-top:8px'},fileIn,h('button',{class:'btn',type:'button',onclick:()=>fileIn.click()},'📷 เพิ่มรูป')):null,
+    h('h2',{style:'margin-top:16px'},'สรุปและข้อเสนอแนะ'),h('div',{class:'grid g2'},T('สรุปผลการให้บริการ','summary',3),T('ข้อเสนอแนะ / อะไหล่ที่ควรเปลี่ยนรอบหน้า','recommend',3)),
+    h('div',{class:'grid g2',style:'margin-top:10px'},SEL('สถานะเครื่องหลังเสร็จงาน','machineStatus',SVC_MS),F('กำหนด PM ครั้งถัดไป','nextPm','date')),
+    h('h2',{style:'margin-top:16px'},'ลายเซ็น'),h('div',{class:'grid g2'},h('div',null,h('label',null,'ช่างผู้ให้บริการ'),ed?sigPad(d.sigTech,v=>d.sigTech=v):null),h('div',null,h('label',null,'ลูกค้า (เซ็นยืนยันรับงานบนหน้าจอ)'),ed?sigPad(d.sigCust,v=>d.sigCust=v):null)),
+    h('div',{class:'grid g2',style:'margin-top:10px'},F('ชื่อลูกค้าผู้เซ็น','custName'),F('ตำแหน่ง','custTitle')));
+  const foot=[];
+  if(!isNew&&ed) foot.push(h('button',{class:'btn danger',onclick:async()=>{ if(!await ask('ลบรายงานนี้?')) return; if(await del('svc',d.id)) closeModal(); }},'ลบ'));
+  foot.push(h('button',{class:'btn',onclick:closeModal},'ปิด'));
+  if(ed) foot.push(h('button',{class:'btn primary',onclick:async()=>{ if(await svcSave(d)) closeModal(); }},'บันทึก'));
+  openModal(isNew?'Service Report ใหม่':'Service Report '+d.no,body,foot);
+  modalExport(()=>tSvc(d));
+}
+
 function vAudit(){
   const box=h('div',{class:'hint'},'กำลังโหลด…');
   const el=h('div',null,h('h1',null,'ประวัติการแก้ไข (Audit)'),h('p',{class:'sub'},'ใครเพิ่ม / แก้ / ลบข้อมูลอะไร เมื่อไร (เก็บบนเซิร์ฟเวอร์)'),
@@ -3911,7 +4075,7 @@ function restoreModal(){
         const j=JSON.parse(await f.text());
         if(!j||!Array.isArray(j.items)) throw new Error('bad');
         if(!needEdit('settings')) return;
-        for(const k of ['items','estimates','quotes','withdrawals','moves','jobs','boms','ja','po','counts']) S[k]=Array.isArray(j[k])?j[k]:((k==='boms'||k==='ja'||k==='po'||k==='counts')?S[k]:[]);
+        for(const k of ['items','estimates','quotes','withdrawals','moves','jobs','boms','ja','po','counts','svc']) S[k]=Array.isArray(j[k])?j[k]:((k==='boms'||k==='ja'||k==='po'||k==='counts'||k==='svc')?S[k]:[]);
         S.settings={...defaultSettings,...(j.settings||{})}; delete S.settings.users; delete S.settings.adminPwHash; lsSave(); closeModal(); render(); toast('กู้ข้อมูลแล้ว');
       }catch(e){ toast('ไฟล์ไม่ถูกต้อง'); }
     }},'กู้ข้อมูล')]);
