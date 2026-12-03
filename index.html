@@ -956,7 +956,7 @@ function buildRail(){
 function menuAdminModal(){
   const names=Object.fromEntries(TABS); const allK=TABS.map(x=>x[0]);
   const cur=menuCfg();
-  const d=cur?JSON.parse(JSON.stringify(cur)):{groups:[],labels:{}}; d.labels=d.labels||{};
+  const d=cur?JSON.parse(JSON.stringify(cur)):{groups:[],labels:{}}; d.labels=d.labels||{}; if(!d.groups.length) d.groups=[{id:uid(),name:'',items:[...allK]}];
   d.groups.forEach(g=>{ if(!g.id) g.id=uid(); g.items=g.items||[]; });
   const box=h('div');
   const unassigned=()=>allK.filter(k=>!d.groups.some(g=>g.items.includes(k)));
@@ -973,7 +973,7 @@ function menuAdminModal(){
     gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ขึ้น',onclick:()=>mv(d.groups[gi].items,i,-1)},'▲'):null,gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ลง',onclick:()=>mv(d.groups[gi].items,i,1)},'▼'):null); return r; };
   function draw(){
     box.replaceChildren(...d.groups.map((g,gi)=>{ const c=h('div',{class:'card',style:'padding:10px;margin-bottom:10px',ondragover:e=>{ if(drag){ e.preventDefault(); hl(c,true); } },ondragleave:e=>{ if(!c.contains(e.relatedTarget)) hl(c,false); },ondrop:e=>{ hl(c,false); if(!drag) return; e.preventDefault(); const dg=drag; drag=null; if(dg.kind==='group') moveGroup(dg.gi,gi); else moveItem(dg.k,gi,null); }},
-      h('div',{style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},handle('group',{gi},null),h('input',{value:g.name||'',placeholder:'ชื่อกลุ่ม เช่น จัดซื้อ / วิศวกร','aria-label':'ชื่อกลุ่ม',style:'flex:1;font-weight:700',oninput:e=>{ g.name=e.target.value; }}),
+      h('div',{style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},handle('group',{gi},null),h('input',{value:g.name||'',placeholder:'ชื่อกลุ่ม เช่น จัดซื้อ / วิศวกร (เว้นว่าง = ไม่แสดงหัวกลุ่ม)','aria-label':'ชื่อกลุ่ม',style:'flex:1;font-weight:700',oninput:e=>{ g.name=e.target.value; }}),
         h('button',{class:'btn small',type:'button','aria-label':'กลุ่มขึ้น',onclick:()=>mv(d.groups,gi,-1)},'▲'),h('button',{class:'btn small',type:'button','aria-label':'กลุ่มลง',onclick:()=>mv(d.groups,gi,1)},'▼'),h('button',{class:'btn small danger',type:'button',onclick:()=>{ d.groups.splice(gi,1); draw(); }},'ลบกลุ่ม')),
       ...g.items.map((k,i)=>row(k,gi,i,g.items.length)),g.items.length?null:h('div',{class:'hint'},'ยังไม่มีเมนูในกลุ่มนี้ (ลากเมนูมาวางที่นี่ได้)')); return c; }),
       (()=>{ const u=unassigned(); if(!u.length) return null; const c=h('div',{class:'card',style:'padding:10px;margin-bottom:10px',ondragover:e=>{ if(drag&&drag.kind==='item'){ e.preventDefault(); hl(c,true); } },ondragleave:e=>{ if(!c.contains(e.relatedTarget)) hl(c,false); },ondrop:e=>{ hl(c,false); if(drag&&drag.kind==='item'){ e.preventDefault(); const k0=drag.k; drag=null; moveItem(k0,-1,null); } }},h('div',{class:'hint',style:'margin-bottom:4px'},'ยังไม่จัดกลุ่ม (จะแสดงใต้หัวข้อ "อื่นๆ")'),...u.map(k=>row(k,-1,0,0))); return c; })()); }
@@ -981,10 +981,10 @@ function menuAdminModal(){
   const body=h('div',null,h('p',{class:'hint'},'ลากที่จับ ⠿ เพื่อเลื่อนเมนูไปมา หรือย้ายข้ามกลุ่ม (ลากกลุ่มเพื่อสลับลำดับกลุ่ม · มือถือใช้ปุ่ม ▲▼) · ตั้งชื่อกลุ่มและชื่อเมนูได้ตามต้องการ เช่น กลุ่ม "จัดซื้อ" "วิศวกร" ช่องชื่อเมนูที่เว้นว่างจะใช้ชื่อเดิม · ผู้ใช้ยังเห็นเฉพาะเมนูที่ตนมีสิทธิ์'),
     h('div',{class:'bar'},h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups.push({id:uid(),name:'',items:[]}); draw(); }},'+ เพิ่มกลุ่ม'),
       h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=MENU_TPL.map(g=>({id:uid(),name:g.name,items:[...g.items]})); draw(); }},'ใช้แม่แบบแนะนำ (ภาพรวม / วิศวกร / จัดซื้อ-คลัง / ผู้ดูแล)'),
-      h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=[]; d.labels={}; draw(); }},'ล้างทั้งหมด (กลับเป็นเมนูเรียงเดิม)')),box);
+      h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=[{id:uid(),name:'',items:[...allK]}]; d.labels={}; draw(); }},'ล้างทั้งหมด (กลับเป็นเมนูเรียงเดิม)')),box);
   openModal('🗂 จัดกลุ่ม / ชื่อเมนู',body,[h('button',{class:'btn',onclick:closeModal},'ยกเลิก'),h('button',{class:'btn primary',onclick:async()=>{
     const labels={}; Object.entries(d.labels).forEach(([k,v])=>{ if(String(v||'').trim()) labels[k]=String(v).trim(); });
-    const groups=d.groups.map(g=>({id:g.id,name:String(g.name||'').trim()||'กลุ่ม',items:g.items.filter(k=>allK.includes(k))}));
+    const groups=d.groups.map(g=>({id:g.id,name:String(g.name||'').trim(),items:g.items.filter(k=>allK.includes(k))}));
     const menu=groups.length||Object.keys(labels).length?{groups,labels}:null;
     const ns={...S.settings}; if(menu) ns.menu=menu; else delete ns.menu;
     if(await putSettings(ns)){ closeModal(); buildRail(); updateRail(); toast('บันทึกเมนูแล้ว'); } }},'บันทึก')]);
