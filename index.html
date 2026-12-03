@@ -2839,10 +2839,20 @@ function quoteDocHtml(q,withCss=true){
   const addr=String(s.address||'').replace(/\n/g,' ');
   const contact=[s.phone?'Tel : '+s.phone:'',s.email?'E-mail : '+s.email:''].filter(Boolean).join(' ');
   const rows=[];
+  const headMode=!!q.headMode;
   const first0=String((lines[0]||{}).desc||'').trim().toLowerCase(), projTxt=String(q.project||'').trim();
-  if((projTxt&&projTxt.toLowerCase()!==first0)||lump) rows.push({no:1,desc:q.project||'งานตามใบเสนอราคา',b:1,price:lump?num(q.lump):null,amt:lump?num(q.lump):null});
+  if(!headMode&&((projTxt&&projTxt.toLowerCase()!==first0)||lump)) rows.push({no:1,desc:q.project||'งานตามใบเสนอราคา',b:1,price:lump?num(q.lump):null,amt:lump?num(q.lump):null});
   const rowsB=[];
-  lines.forEach(l=>{
+  /* headMode: หน้า 1 แสดงเฉพาะหัวข้อ + ลำดับ, รายละเอียดย่อยไปใบแนบ (หน้า 2 เป็นต้นไป) ใต้หัวข้อเดิม */
+  if(headMode){ let hn=0; lines.forEach(l=>{
+    const no=++hn, hasP=!lump&&(num(l.price)||num(l.qty)), amt=num(l.qty)*num(l.price);
+    rows.push({no,desc:l.desc,unit:l.unit,qty:l.qty,b:1,price:hasP?num(l.price):null,amt:hasP?amt:null});
+    const subs=[]; String(l.sub||'').split('\n').forEach(t=>{ t=t.trim(); if(!t) return; let bold=0; if(t[0]==='*'){ bold=1; t=t.slice(1).trim(); } const p=t.split('|').map(x=>x.trim()); const plain=p[0][0]==='-'||bold||/\s:\s|:$/.test(p[0]); subs.push({desc:(plain?' ':' - ')+p[0],unit:p[1]||'',qty:p[2]||'',b:bold}); });
+    if(!subs.length) return;
+    if(l.p1){ rows.push(...subs,{blank:1}); }
+    else { rowsB.push({no,desc:l.desc,unit:l.unit,qty:l.qty,b:1},...subs,{blank:1}); }
+  }); }
+  else lines.forEach(l=>{
     const out=l.att?rowsB:rows;
     const hasP=!lump&&(num(l.price)||num(l.qty)); const amt=num(l.qty)*num(l.price);
     out.push({desc:l.desc,unit:l.unit,qty:l.qty,b:1,price:hasP?num(l.price):null,amt:hasP?amt:null});
@@ -2922,7 +2932,7 @@ body{margin:0;padding:0}${QF_CSS}
 </style></head><body>${quoteDocHtml(q,false)}</body></html>`;
 }
 function quoteModal(src){
-  const d = src ? JSON.parse(JSON.stringify(src)) : {id:uid(),no:nextNo(S.settings.qPrefix,S.quotes),date:today(),validDays:num(S.settings.validDays)||30,customer:'',contact:'',address:'',project:'',lines:[],discount:0,vatOn:true,terms:S.settings.terms,note:'',status:'draft'};
+  const d = src ? JSON.parse(JSON.stringify(src)) : {id:uid(),no:nextNo(S.settings.qPrefix,S.quotes),date:today(),validDays:num(S.settings.validDays)||30,customer:'',contact:'',address:'',project:'',lines:[],discount:0,vatOn:true,terms:S.settings.terms,note:'',status:'draft',headMode:true};
   const isNew=!src;
   const tb=h('tbody'), sumBox=h('div',{class:'totals'});
   const mk=(k,l,type='text',ta)=>{ const el=ta?h('textarea',{id:'q_'+k,oninput:e=>d[k]=e.target.value},d[k]||''):h('input',{type,value:d[k]??'',id:'q_'+k,oninput:e=>{d[k]=type==='number'?num(e.target.value):e.target.value; if(k==='discount') drawSum();}}); return h('div',{class:'field'},h('label',{for:'q_'+k},l),el); };
@@ -2938,7 +2948,7 @@ function quoteModal(src){
       d.lumpMode?null:h('td',{class:'num',id:'ql'+i},n2(num(l.qty)*num(l.price))),
       h('td',{style:'white-space:nowrap'},
         h('button',{class:'btn small','aria-label':'เลื่อนขึ้น',disabled:i===0,onclick:()=>{[d.lines[i-1],d.lines[i]]=[d.lines[i],d.lines[i-1]];drawLines();}},'↑'),' ',
-        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),'ไปอยู่ในใบแนบ หน้า 2'),h('textarea',{rows:2,'aria-label':'รายการย่อย',placeholder:'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
+        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},d.headMode?h('input',{type:'checkbox',checked:!!l.p1,style:'width:auto',onchange:e=>l.p1=e.target.checked}):h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),d.headMode?'แสดงรายละเอียดนี้ในหน้าแรกด้วย (ไม่ติ๊ก = รายละเอียดไปใบแนบ หน้า 2)':'ไปอยู่ในใบแนบ หน้า 2'),h('textarea',{rows:d.headMode?3:2,'aria-label':'รายการย่อย',placeholder:d.headMode?'รายละเอียดของหัวข้อนี้ (แสดงในใบแนบ หน้า 2 ใต้หัวข้อเดียวกัน) พิมพ์บรรทัดละ 1 รายการ เช่น  Motor breaker : Schneider  หรือ  ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา':'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
     if(!d.lines.length) tb.append(h('tr',null,h('td',{colspan:6,class:'empty'},'ยังไม่มีรายการ')));
   }
   const lt=i=>{ const c=$('#ql'+i); if(c) c.textContent=n2(num(d.lines[i].qty)*num(d.lines[i].price)); };
@@ -2952,16 +2962,17 @@ function quoteModal(src){
   const lumpBox=h('div',{class:'field',style:'max-width:360px;margin:8px 0'},h('label',{for:'q_lump'},'ราคารวมทั้งงาน ก่อน VAT (กรอกเอง)'),lumpInp);
   const lumpChk=h('input',{type:'checkbox',id:'q_lumpmode',style:'width:auto',checked:!!d.lumpMode,onchange:e=>{ d.lumpMode=e.target.checked; if(d.lumpMode&&!num(d.lump)) { d.lump=Math.round((d.lines.reduce((a,l)=>a+num(l.qty)*num(l.price),0))*100)/100; lumpInp.value=d.lump; } drawLines(); drawSum(); }});
   const _dl=_drawLines0;
-  drawLines=function(){ thead.replaceChildren(h('tr',null,h('th',null,'รายการ'),h('th',null,'จำนวน'),h('th',null,'หน่วย'),d.lumpMode?null:h('th',null,'ราคา/หน่วย'),d.lumpMode?null:h('th',{class:'num'},'รวม'),h('th',null,''))); lumpBox.style.display=d.lumpMode?'':'none'; _dl(); };
+  drawLines=function(){ thead.replaceChildren(h('tr',null,h('th',null,d.headMode?'หัวข้อ (หน้าแรก เรียงลำดับ 1, 2, 3 … ตามแถว)':'รายการ'),h('th',null,'จำนวน'),h('th',null,'หน่วย'),d.lumpMode?null:h('th',null,'ราคา/หน่วย'),d.lumpMode?null:h('th',{class:'num'},'รวม'),h('th',null,''))); lumpBox.style.display=d.lumpMode?'':'none'; _dl(); };
   drawLines(); drawSum();
   const body=h('div',null,
     h('div',{class:'grid g4'},mk('no','เลขที่'),mk('date','วันที่','date'),mk('validDays','ยืนราคา (วัน)','number'),h('div',{class:'field'},h('label',{for:'q_status'},'สถานะ'),status)),
-    h('div',{class:'grid g2',style:'margin-top:10px'},mk('customer','ลูกค้า'),mk('contact','ผู้ติดต่อ'),mk('project','เรื่อง / ชื่องาน')),
+    h('div',{class:'grid g2',style:'margin-top:10px'},mk('customer','ลูกค้า'),mk('contact','ผู้ติดต่อ'),mk('project','ชื่อโปรเจกต์ / ชื่องาน (ใช้แสดงในรายการใบเสนอราคา)')),
     h('div',{style:'margin-top:10px'},mk('address','ที่อยู่ลูกค้า','text',true)),
     h('div',{class:'grid g4',style:'margin-top:10px'},mk('customerTel','โทรศัพท์ลูกค้า'),mk('quotedBy','Quoted by'),mk('mobile','Mobile'),mk('email','Email')),
     h('div',{class:'grid g4',style:'margin-top:10px'},mk('issuedBy','Issued by (ผู้ออก)'),mk('issuedMobile','เบอร์ผู้ออก'),mk('reviewedBy','Reviewed by (ผู้ตรวจ)'),mk('reviewedMobile','เบอร์ผู้ตรวจ')),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('authBy','Authorized by (ผู้อนุมัติ) — ว่างไว้ = ใช้ชื่อจากหน้าตั้งค่า'),mk('authMobile','เบอร์ผู้อนุมัติ')),
     h('h2',{style:'margin-top:16px'},'รายการ'),
+    h('div',{class:'bar'},h('input',{type:'checkbox',id:'q_headmode',style:'width:auto',checked:!!d.headMode,onchange:e=>{ d.headMode=e.target.checked; drawLines(); }}),h('label',{for:'q_headmode',style:'margin:0;color:var(--ink)'},'หน้าแรกแสดงเฉพาะหัวข้อ + ลำดับ (รายละเอียดไปใบแนบ หน้า 2)')),
     h('div',{class:'bar'},lumpChk,h('label',{for:'q_lumpmode',style:'margin:0;color:var(--ink)'},'ปิดราคาแต่ละรายการ (แสดงเฉพาะราคารวม)'),
       h('button',{class:'btn small',onclick:()=>pickEstimate(e=>{ const q=estToQuote(e,!!d.lumpMode); d.lines=q.lines; if(!d.customer) d.customer=q.customer||''; if(!d.project) d.project=q.project||''; d.estimateId=e.id; if(d.lumpMode){ d.lump=Math.round(estCalc(e).price*100)/100; lumpInp.value=d.lump; } $('#q_customer').value=d.customer||''; $('#q_project').value=d.project||''; drawLines(); drawSum(); toast('ดึงข้อมูลจาก '+e.no); })},'ดึงจากใบประมาณราคา')),
     lumpBox,
@@ -2972,7 +2983,7 @@ function quoteModal(src){
     h('div',{style:'margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start'},
       h('div',{style:'flex:1;min-width:240px'},h('h2',{style:'margin:0 0 6px'},'เงื่อนไข (แสดงท้ายหน้า 1)'),mk('terms','การชำระเงิน — PAYMENT TERMS (พิมพ์ 1 บรรทัดต่อ 1 งวด เช่น 50% เมื่อได้รับใบสั่งซื้อ)','text',true),h('div',{style:'margin-top:10px'},mk('delivery','ระยะเวลาส่งของ — DELIVERY LEADTIME (เช่น ประมาณ 30-60 วันหลังได้รับใบสั่งซื้อ)')),h('div',{style:'margin-top:10px'},mk('note','หมายเหตุ','text',true))),
       h('div',{style:'flex:0 1 360px;width:100%'},mk('discount','ส่วนลด (บาท)','number'),h('div',{style:'margin:8px 0;display:flex;align-items:center;gap:8px'},vat,h('label',{for:'q_vat',style:'margin:0;color:var(--ink)'},'คิด VAT')),sumBox)));
-  const clean=()=>{ const r=strip(d); r.lines=r.lines.map(l=>({desc:l.desc,qty:num(l.qty),unit:l.unit,price:num(l.price),sub:l.sub||'',att:!!l.att})); return r; };
+  const clean=()=>{ const r=strip(d); r.headMode=!!d.headMode; r.lines=r.lines.map(l=>({desc:l.desc,qty:num(l.qty),unit:l.unit,price:num(l.price),sub:l.sub||'',att:!!l.att,p1:!!l.p1})); return r; };
   const preview=()=>{
     const wrap=h('div',{class:'sheet'}); wrap.innerHTML=quoteDocHtml(clean());
     openModal('ตัวอย่าง '+d.no,wrap,[
