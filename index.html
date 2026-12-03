@@ -1461,7 +1461,7 @@ function mvSummaryCard(){
 }
 
 /* ===== นำเข้า / อัปเดตสต๊อกจากไฟล์ Express (Excel / CSV) ===== */
-const EXP_COLS=[['code','รหัสสินค้า',/รหัส|code|item\s*no|sku/i],['name','ชื่อสินค้า',/ชื่อ|รายการ|description|name|desc/i],['unit','หน่วย',/หน่วย|unit|uom/i],['qty','จำนวนคงเหลือ',/คงเหลือ|ยอด|จำนวน|balance|qty|quantity|stock/i],['cost','ต้นทุน / ราคา',/ต้นทุน|ราคาทุน|ราคา|cost|price/i],['wh','รหัสคลัง (ถ้ามี)',/คลัง|wh|warehouse/i]];
+const EXP_COLS=[['code','รหัสสินค้า',/รหัส|code|item\s*no|sku/i],['name','ชื่อสินค้า',/ชื่อ|รายการ|description|name|desc/i],['unit','หน่วย',/หน่วย|unit|uom/i],['qty','ยอดคงเหลือ (ยอดยกไป)',/^(?!.*(ยกมา|brought))(?=.*(ยกไป|คงเหลือ|ยอด|จำนวน|balance|qty|quantity|stock|carry))/i],['cost','ต้นทุน / ราคา',/ต้นทุน|ราคาทุน|ราคา|cost|price/i],['wh','รหัสคลัง (ถ้ามี)',/คลัง|wh|warehouse/i]];
 async function expParseFile(f){
   const ext=(f.name.split('.').pop()||'').toLowerCase();
   if(['xlsx','xls','xlsm'].includes(ext)){
@@ -1485,6 +1485,7 @@ function expDetect(rows){
   let hi=0,best=-1; rows.slice(0,15).forEach((r,i)=>{ const sc=r.filter(c=>typeof c==='string'&&EXP_COLS.some(([,,re])=>re.test(c))).length; if(sc>best){ best=sc; hi=i; } });
   const head=(rows[hi]||[]).map((c,i)=>String(c||'').trim()||('คอลัมน์ '+(i+1))); const map={};
   EXP_COLS.forEach(([k,,re])=>{ let ix=head.findIndex((c,i)=>re.test(c)&&!Object.values(map).includes(i)); map[k]=ix; });
+  { const cf=head.findIndex(c=>/ยกไป|carry\s*forward|c\/f|ending\s*bal/i.test(c)); if(cf>=0&&!Object.entries(map).some(([k,v])=>k!=='qty'&&v===cf)) map.qty=cf; } /* ยอดยกไป = ยอดคงเหลือจริง */
   if(map.qty>=0&&map.qty===map.cost) map.cost=-1;
   return {hi,head,map};
 }
