@@ -3695,7 +3695,7 @@ async function svcImg(p){
   try{ const {data,error}=await SB.storage.from('ja-files').download(p.path); if(error) throw error; const u=await blobUrl(data); SVC_IMG.set(p.path,u); return u; }catch(e){ return ''; }
 }
 const svcHours=d=>{ const a=String(d.timeIn||'').split(':'), b=String(d.timeOut||'').split(':'); if(a.length<2||b.length<2) return ''; let m=(+b[0]*60+ +b[1])-(+a[0]*60+ +a[1]); if(m<0) m+=1440; return (m/60).toFixed(1).replace(/\.0$/,''); };
-const svcBlank=()=>({id:uid(),no:'',type:'pm',date:today(),customer:'',site:'',machine:'',serial:'',contact:'',contactTel:'',engineers:logBy(),timeIn:'',timeOut:'',problem:'',findings:'',tasks:[],checklist:[],parts:[],photos:[],summary:'',recommend:'',machineStatus:'ok',nextPm:'',custName:'',custTitle:'',sigTech:'',sigCust:'',status:'draft'});
+const svcBlank=()=>({id:uid(),no:'',type:'pm',date:today(),customer:'',site:'',machine:'',serial:'',contact:'',contactTel:'',engineers:'',createdBy:logBy(),timeIn:'',timeOut:'',problem:'',findings:'',tasks:[],checklist:[],parts:[],photos:[],summary:'',recommend:'',machineStatus:'ok',nextPm:'',custName:'',custTitle:'',sigTech:'',sigCust:'',status:'draft'});
 
 function vSvc(){
   const el=h('div',null,h('h1',null,'Service Report / PM'),h('p',{class:'sub'},'รายงานบริการหน้างานลูกค้า: งาน PM / ซ่อม พร้อมรูปภาพ รายการอะไหล่ และใบเซ็นรับงาน — ส่งออกเป็น PDF ได้'));
@@ -3704,8 +3704,8 @@ function vSvc(){
   const draw=()=>{
     const ql=q.trim().toLowerCase();
     const ls=[...S.svc].filter(r=>(!ty||r.type===ty)&&(!ql||[r.no,r.customer,r.machine,r.serial,r.site,r.engineers].join(' ').toLowerCase().includes(ql))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.no||'').localeCompare(a.no||''));
-    body.replaceChildren(ls.length?h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง / Serial','ช่าง','รูป','สถานะ'].map(t=>h('th',null,t))),
-      ...ls.map(r=>h('tr',{style:'cursor:pointer',onclick:()=>svcModal(r)},h('td',{class:'mono'},r.no),h('td',null,thDate(r.date)),h('td',null,SVC_TYPE_SHORT[r.type]||''),h('td',null,r.customer||'-'),h('td',null,[r.machine,r.serial].filter(Boolean).join(' / ')||'-'),h('td',null,r.engineers||'-'),h('td',{class:'num'},(r.photos||[]).length),h('td',null,r.status==='final'?'ส่งมอบแล้ว':'ร่าง')))))
+    body.replaceChildren(ls.length?h('div',{class:'tablewrap'},h('table',null,h('tr',null,...['เลขที่','วันที่','ประเภท','ลูกค้า','เครื่อง / Serial','ช่าง','รูป','สถานะ','บันทึกโดย',''].map(t=>h('th',null,t))),
+      ...ls.map(r=>h('tr',{style:'cursor:pointer',onclick:()=>svcModal(r)},h('td',{class:'mono'},r.no),h('td',null,thDate(r.date)),h('td',null,SVC_TYPE_SHORT[r.type]||''),h('td',null,r.customer||'-'),h('td',null,[r.machine,r.serial].filter(Boolean).join(' / ')||'-'),h('td',null,r.engineers||'-'),h('td',{class:'num'},(r.photos||[]).length),h('td',null,r.status==='final'?'ส่งมอบแล้ว':'ร่าง'),h('td',null,r.createdBy||'-'),h('td',null,h('button',{class:'btn small primary',type:'button',onclick:e=>{ e.stopPropagation(); svcModal(r); }},canEdit('svc')?'✏️ แก้ไข':'เปิดดู')))))
       :h('div',{class:'tablewrap'},h('div',{class:'empty'},'ยังไม่มีรายงาน')));
   };
   el.append(h('div',{class:'bar'},canEdit('svc')?h('button',{class:'btn primary',onclick:()=>svcModal()},'+ สร้าง Service Report'):null,
@@ -3785,6 +3785,7 @@ async function svcSave(d,quiet){
   if(!String(d.customer||'').trim()){ toast('กรอกชื่อลูกค้าก่อน'); return false; }
   const isNew=!S.svc.some(x=>x.id===d.id); const pre=S.settings.svcPrefix||'SR';
   if(!d.no||isNew) d.no=await freshNo(pre,S.svc,d.no||nextNo(pre,S.svc));
+  if(isNew&&!d.createdBy) d.createdBy=logBy();
   const rec=strip(d); rec.photos=(d.photos||[]).map(p=>({id:p.id,path:p.path,cap:p.cap||'',phase:p.phase||'after'}));
   rec.parts=(d.parts||[]).map(p=>({...p,qty:num(p.qty),cost:num(p.cost)}));
   if(!(await put('svc',d.id,rec))) return false;
