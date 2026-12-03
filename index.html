@@ -448,6 +448,17 @@ async function put(col,id,data){
   const arr=S[col]; const i=arr.findIndex(x=>x.id===id); if(i>=0) arr[i]=rec; else arr.push(rec);
   SNAP[col].set(id,JSON.stringify(rec)); render(); return true;
 }
+/* บันทึกหลายรายการทีเดียว (ทีละ 150 แถว) — ใช้กับการนำเข้าจำนวนมาก; render ครั้งเดียวตอนจบ */
+async function putMany(col,list,onProg){
+  if(!allowWrite(col)) return {ok:0,fail:list.length};
+  let ok=0, fail=0;
+  for(let k=0;k<list.length;k+=150){ const chunk=list.slice(k,k+150).map(({id,data})=>({id,rec:stampMod({...data,id})}));
+    try{ await dbUpsert(chunk.map(c=>({col,id:c.id,data:c.rec})));
+      const idx=new Map(S[col].map((x,i)=>[x.id,i])); chunk.forEach(c=>{ const i=idx.get(c.id); if(i!=null) S[col][i]=c.rec; else S[col].push(c.rec); SNAP[col].set(c.id,JSON.stringify(c.rec)); }); ok+=chunk.length;
+    }catch(e){ fail+=chunk.length; toast('บันทึกไม่สำเร็จ: '+errMsg(e)); }
+    if(onProg) onProg(Math.min(k+150,list.length),list.length); }
+  render(); return {ok,fail};
+}
 async function del(col,id){
   if(!allowWrite(col)) return false;
   try{ await dbDelete(col,[id]); }catch(e){ toast('ลบไม่สำเร็จ: '+errMsg(e)); return false; }
@@ -1558,12 +1569,15 @@ function expImportModal(){
     if(!await ask('นำเข้าจาก '+srcName+'\n• ยอดสต๊อกเปลี่ยน '+n0(P.upd.length)+'\n• ต้นทุนเปลี่ยน '+n0(P.cost.length)+'\n• สินค้าใหม่ '+n0(P.add.length)+'\nยืนยัน?')) return;
     const btn=ev.currentTarget; btn.disabled=true; const stamp=today(); const byIt=new Map(); let done=0, fail=0;
     P.upd.forEach(x=>{ const o=byIt.get(x.it.id)||{it:x.it}; o.q=x; byIt.set(x.it.id,o); }); P.cost.forEach(x=>{ const o=byIt.get(x.it.id)||{it:x.it}; o.c=x; byIt.set(x.it.id,o); });
-    for(const o of byIt.values()){ btn.textContent='กำลังบันทึก '+(++done)+'/'+(byIt.size+P.add.length);
+    const batch=[];
+    for(const o of byIt.values()){
       let rec={...strip(o.it)}; const logs=[];
       if(o.q){ if(o.q.wh){ rec.stock=o.q.to; rec.stockWh=o.q.wh; } else { rec=stockMove(o.it,o.q.to-num(o.it.stock),null); rec.stock=o.q.to; } rec.stockAsOf=stamp; logs.push('คงเหลือ '+n0(o.q.from)+' → '+n0(o.q.to)+(o.q.wh?' ('+o.q.wh+')':'')); }
       if(o.c){ rec.cost=o.c.to; rec.costDate=stamp; logs.push('ต้นทุน '+n2(o.c.from)+' → '+n2(o.c.to)); }
-      rec.log=logAdd(o.it.log,'อัปเดตจาก Express ('+srcName+'): '+logs.join(' · ')); if(!(await put('items',o.it.id,rec))) fail++; }
-    for(const a of P.add){ btn.textContent='กำลังบันทึก '+(++done)+'/'+(byIt.size+P.add.length); if(!(await put('items',uid(),{code:a.code,name:a.name,unit:a.unit,cost:a.cost,stock:a.qty,...(a.wh?{stockWh:a.wh}:{}),min:0,suppliers:[],category:'',stockAsOf:stamp,log:logAdd([],'นำเข้าจาก Express ('+srcName+')')}))) fail++; }
+      rec.log=logAdd(o.it.log,'อัปเดตจาก Express ('+srcName+'): '+logs.join(' · ')); batch.push({id:o.it.id,data:rec}); }
+    for(const a of P.add){ batch.push({id:uid(),data:{code:a.code,name:a.name,unit:a.unit,cost:a.cost,stock:a.qty,...(a.wh?{stockWh:a.wh}:{}),min:0,suppliers:[],category:'',stockAsOf:stamp,log:logAdd([],'นำเข้าจาก Express ('+srcName+')')}}); }
+    { const r=await putMany('items',batch,(a,b)=>{ btn.textContent='กำลังบันทึก '+a+'/'+b; }); fail=r.fail; }
+
     try{ if(isAdmin()) await putSettings({...S.settings,expressImport:{ts:Date.now(),by:logBy(),file:srcName,upd:P.upd.length,cost:P.cost.length,add:P.add.length}}); }catch(e){}
     closeModal(); toast('อัปเดตจาก Express แล้ว: สต๊อก '+n0(P.upd.length)+' · ต้นทุน '+n0(P.cost.length)+' · ใหม่ '+n0(P.add.length)+(fail?' (ไม่สำเร็จ '+fail+')':'')); render();
   }},'นำเข้า / อัปเดต')]);
