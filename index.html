@@ -2835,7 +2835,7 @@ async function qImgData(file,max=800){ const bm=await createImageBitmap(file); c
 function qImgBar(l,redraw){
   const box=h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px'});
   const inp=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:async e=>{ const fs=[...e.target.files]; if(!fs.length) return; l.imgs=l.imgs||[]; let n=0; for(const f of fs){ if(l.imgs.length>=6){ toast('แนบได้สูงสุด 6 รูปต่อหัวข้อ'); break; } try{ l.imgs.push(await qImgData(f)); n++; }catch(err){ toast('อ่านรูปไม่ได้: '+f.name); } } if(n) redraw(); }});
-  box.append(h('button',{class:'btn small',type:'button',onclick:()=>inp.click()},'+ แนบรูป (ไปอยู่ใต้รายละเอียดในหน้า 2)'),inp);
+  box.append(h('button',{class:'btn small',type:'button',onclick:()=>inp.click()},'+ แนบรูป'),inp);
   (l.imgs||[]).forEach((u,k)=>box.append(h('span',{style:'position:relative;display:inline-block'},h('img',{src:u,alt:'',style:'height:48px;border:1px solid var(--line,#ccc);border-radius:4px;display:block'}),h('button',{class:'btn small danger',type:'button','aria-label':'ลบรูป',style:'position:absolute;top:-6px;right:-6px;padding:0 5px;line-height:16px',onclick:()=>{ l.imgs.splice(k,1); redraw(); }},'×'))));
   return box;
 }
@@ -2966,14 +2966,14 @@ function quoteModal(src){
   let drawLines;
   function _drawLines0(){
     tb.replaceChildren(...d.lines.flatMap((l,i)=>[h('tr',null,
-      h('td',null,h('input',{value:l.desc,'aria-label':'รายการ',oninput:e=>l.desc=e.target.value})),
+      h('td',null,d.headMode?h('div',{style:'display:flex;gap:8px;align-items:center'},h('b',{style:'min-width:26px;text-align:right'},(i+1)+'.'),h('input',{value:l.desc,'aria-label':'หัวข้อ',oninput:e=>l.desc=e.target.value})):h('input',{value:l.desc,'aria-label':'รายการ',oninput:e=>l.desc=e.target.value})),
       h('td',{style:'width:80px'},h('input',{value:l.qty,inputmode:'decimal','aria-label':'จำนวน',oninput:e=>{l.qty=e.target.value;drawSum();lt(i);}})),
       h('td',{style:'width:70px'},h('input',{value:l.unit||'','aria-label':'หน่วย',oninput:e=>l.unit=e.target.value})),
       d.lumpMode?null:h('td',{style:'width:115px'},h('input',{value:l.price,inputmode:'decimal','aria-label':'ราคาต่อหน่วย',oninput:e=>{l.price=e.target.value;drawSum();lt(i);}})),
       d.lumpMode?null:h('td',{class:'num',id:'ql'+i},n2(num(l.qty)*num(l.price))),
       h('td',{style:'white-space:nowrap'},
-        h('button',{class:'btn small','aria-label':'เลื่อนขึ้น',disabled:i===0,onclick:()=>{[d.lines[i-1],d.lines[i]]=[d.lines[i],d.lines[i-1]];drawLines();}},'↑'),' ',
-        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},d.headMode?h('input',{type:'checkbox',checked:!!l.p1,style:'width:auto',onchange:e=>l.p1=e.target.checked}):h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),d.headMode?'แสดงรายละเอียดนี้ในหน้าแรกด้วย (ไม่ติ๊ก = รายละเอียดไปใบแนบ หน้า 2)':'ไปอยู่ในใบแนบ หน้า 2'),d.headMode?qImgBar(l,drawLines):null,h('textarea',{rows:d.headMode?3:2,'aria-label':'รายการย่อย',placeholder:d.headMode?'รายละเอียดของหัวข้อนี้ (แสดงในใบแนบ หน้า 2 ใต้หัวข้อเดียวกัน เป็นตัวพิมพ์ใหญ่ทั้งหมด) พิมพ์บรรทัดละ 1 รายการ เช่น  Motor breaker : Acti9 16A  (ส่วนหน้า : เป็นตัวหนา จัดคอลัมน์ให้ตรงกัน)  หรือ  ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าบรรทัดให้เป็นตัวหนาทั้งบรรทัด':'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
+        h('button',{class:'btn small','aria-label':'เลื่อนขึ้น',disabled:i===0,onclick:()=>{[d.lines[i-1],d.lines[i]]=[d.lines[i],d.lines[i-1]];drawLines();}},'↑'),' ',h('button',{class:'btn small','aria-label':'เลื่อนลง',disabled:i===d.lines.length-1,onclick:()=>{[d.lines[i+1],d.lines[i]]=[d.lines[i],d.lines[i+1]];drawLines();}},'↓'),' ',
+        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},d.headMode?h('input',{type:'checkbox',checked:!!l.p1,style:'width:auto',onchange:e=>l.p1=e.target.checked}):h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),d.headMode?'แสดงรายละเอียดนี้ในหน้าแรกด้วย':'ไปอยู่ในใบแนบ หน้า 2'),d.headMode?qImgBar(l,drawLines):null,h('textarea',{rows:d.headMode?3:2,'aria-label':'รายการย่อย',placeholder:d.headMode?'รายละเอียดของหัวข้อนี้ (แสดงในใบแนบ เป็นตัวพิมพ์ใหญ่ทั้งหมด) พิมพ์บรรทัดละ 1 รายการ เช่น  Motor breaker : Acti9 16A  (ส่วนหน้า : เป็นตัวหนา จัดคอลัมน์ให้ตรงกัน)  หรือ  ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าบรรทัดให้เป็นตัวหนาทั้งบรรทัด':'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
     if(!d.lines.length) tb.append(h('tr',null,h('td',{colspan:6,class:'empty'},'ยังไม่มีรายการ')));
   }
   const lt=i=>{ const c=$('#ql'+i); if(c) c.textContent=n2(num(d.lines[i].qty)*num(d.lines[i].price)); };
@@ -2987,7 +2987,7 @@ function quoteModal(src){
   const lumpBox=h('div',{class:'field',style:'max-width:360px;margin:8px 0'},h('label',{for:'q_lump'},'ราคารวมทั้งงาน ก่อน VAT (กรอกเอง)'),lumpInp);
   const lumpChk=h('input',{type:'checkbox',id:'q_lumpmode',style:'width:auto',checked:!!d.lumpMode,onchange:e=>{ d.lumpMode=e.target.checked; if(d.lumpMode&&!num(d.lump)) { d.lump=Math.round((d.lines.reduce((a,l)=>a+num(l.qty)*num(l.price),0))*100)/100; lumpInp.value=d.lump; } drawLines(); drawSum(); }});
   const _dl=_drawLines0;
-  drawLines=function(){ thead.replaceChildren(h('tr',null,h('th',null,d.headMode?'หัวข้อ (หน้าแรก เรียงลำดับ 1, 2, 3 … ตามแถว)':'รายการ'),h('th',null,'จำนวน'),h('th',null,'หน่วย'),d.lumpMode?null:h('th',null,'ราคา/หน่วย'),d.lumpMode?null:h('th',{class:'num'},'รวม'),h('th',null,''))); lumpBox.style.display=d.lumpMode?'':'none'; _dl(); };
+  drawLines=function(){ thead.replaceChildren(h('tr',null,h('th',null,d.headMode?'หัวข้อ':'รายการ'),h('th',null,'จำนวน'),h('th',null,'หน่วย'),d.lumpMode?null:h('th',null,'ราคา/หน่วย'),d.lumpMode?null:h('th',{class:'num'},'รวม'),h('th',null,''))); lumpBox.style.display=d.lumpMode?'':'none'; _dl(); };
   drawLines(); drawSum();
   const body=h('div',null,
     h('div',{class:'grid g4'},mk('no','เลขที่'),mk('date','วันที่','date'),mk('validDays','ยืนราคา (วัน)','number'),h('div',{class:'field'},h('label',{for:'q_status'},'สถานะ'),status)),
@@ -2997,7 +2997,7 @@ function quoteModal(src){
     h('div',{class:'grid g4',style:'margin-top:10px'},mk('issuedBy','Issued by (ผู้ออก)'),mk('issuedMobile','เบอร์ผู้ออก'),mk('reviewedBy','Reviewed by (ผู้ตรวจ)'),mk('reviewedMobile','เบอร์ผู้ตรวจ')),
     h('div',{class:'grid g2',style:'margin-top:10px'},mk('authBy','Authorized by (ผู้อนุมัติ) — ว่างไว้ = ใช้ชื่อจากหน้าตั้งค่า'),mk('authMobile','เบอร์ผู้อนุมัติ')),
     h('h2',{style:'margin-top:16px'},'รายการ'),
-    h('div',{class:'bar'},h('input',{type:'checkbox',id:'q_headmode',style:'width:auto',checked:!!d.headMode,onchange:e=>{ d.headMode=e.target.checked; drawLines(); }}),h('label',{for:'q_headmode',style:'margin:0;color:var(--ink)'},'หน้าแรกแสดงเฉพาะหัวข้อ + ลำดับ (รายละเอียดไปใบแนบ หน้า 2)')),
+    h('div',{class:'bar'},h('input',{type:'checkbox',id:'q_headmode',style:'width:auto',checked:!!d.headMode,onchange:e=>{ d.headMode=e.target.checked; drawLines(); }}),h('label',{for:'q_headmode',style:'margin:0;color:var(--ink)'},'หน้าแรกแสดงเฉพาะหัวข้อ + ลำดับ (รายละเอียดไปใบแนบ)')),
     h('div',{class:'bar'},lumpChk,h('label',{for:'q_lumpmode',style:'margin:0;color:var(--ink)'},'ปิดราคาแต่ละรายการ (แสดงเฉพาะราคารวม)'),
       h('button',{class:'btn small',onclick:()=>pickEstimate(e=>{ const q=estToQuote(e,!!d.lumpMode); d.lines=q.lines; if(!d.customer) d.customer=q.customer||''; if(!d.project) d.project=q.project||''; d.estimateId=e.id; if(d.lumpMode){ d.lump=Math.round(estCalc(e).price*100)/100; lumpInp.value=d.lump; } $('#q_customer').value=d.customer||''; $('#q_project').value=d.project||''; drawLines(); drawSum(); toast('ดึงข้อมูลจาก '+e.no); })},'ดึงจากใบประมาณราคา')),
     lumpBox,
