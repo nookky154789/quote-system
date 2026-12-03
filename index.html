@@ -2844,13 +2844,25 @@ function quoteDocHtml(q,withCss=true){
   if(!headMode&&((projTxt&&projTxt.toLowerCase()!==first0)||lump)) rows.push({no:1,desc:q.project||'งานตามใบเสนอราคา',b:1,price:lump?num(q.lump):null,amt:lump?num(q.lump):null});
   const rowsB=[];
   /* headMode: หน้า 1 แสดงเฉพาะหัวข้อ + ลำดับ, รายละเอียดย่อยไปใบแนบ (หน้า 2 เป็นต้นไป) ใต้หัวข้อเดิม */
-  if(headMode){ let hn=0; lines.forEach(l=>{
+  if(headMode){ let hn=0;
+    const UP='text-transform:uppercase';
+    const qu=(qv,u)=>{ qv=String(qv==null?'':qv).trim(); u=String(u||'').trim(); const t=[qv&&(/^[\d.]+$/.test(qv)?n0(qv):qv),u].filter(Boolean).join(' '); return t?`<span style="padding-left:5mm;white-space:nowrap">${esc(t)}</span>`:''; };
+    lines.forEach(l=>{
     const no=++hn, hasP=!lump&&(num(l.price)||num(l.qty)), amt=num(l.qty)*num(l.price);
     rows.push({no,desc:l.desc,unit:l.unit,qty:l.qty,b:1,price:hasP?num(l.price):null,amt:hasP?amt:null});
-    const subs=[]; String(l.sub||'').split('\n').forEach(t=>{ t=t.trim(); if(!t) return; let bold=0; if(t[0]==='*'){ bold=1; t=t.slice(1).trim(); } const p=t.split('|').map(x=>x.trim()); const plain=p[0][0]==='-'||bold||/\s:\s|:$/.test(p[0]); subs.push({desc:(plain?' ':' - ')+p[0],unit:p[1]||'',qty:p[2]||'',b:bold}); });
-    if(!subs.length) return;
-    if(l.p1){ rows.push(...subs,{blank:1}); }
-    else { rowsB.push({no,desc:l.desc,unit:l.unit,qty:l.qty,b:1},...subs,{blank:1}); }
+    const raw=[]; String(l.sub||'').split('\n').forEach(t=>{ t=t.trim(); if(!t) return; let bold=0; if(t[0]==='*'){ bold=1; t=t.slice(1).trim(); } const p=t.split('|').map(x=>x.trim()); raw.push({name:p[0],unit:p[1]||'',qty:p[2]||'',bold}); });
+    if(!raw.length) return;
+    if(l.p1){ raw.forEach(x=>{ const plain=x.name[0]==='-'||x.bold||/\s:\s|:$/.test(x.name); rows.push({desc:(plain?' ':' - ')+x.name,unit:x.unit,qty:x.qty,b:x.bold}); }); rows.push({blank:1}); return; }
+    /* ใบแนบ: หัวข้อ + จำนวน/หน่วยต่อท้าย, รายละเอียดเป็นตัวพิมพ์ใหญ่, "หัวข้อย่อย : ค่า" จัดคอลัมน์ให้ตรงกัน หัวข้อย่อยตัวหนา */
+    const kv=x=>{ const m=/^([^:|]{1,48}?)\s*:\s*(.*)$/.exec(x.name); return m&&!x.unit&&!x.qty?m:null; };
+    const lw=Math.min(42,Math.max(0,...raw.map(x=>{ const m=kv(x); return m?m[1].length:0; }))*1.25+1);
+    const hd=String(l.desc||'');
+    rowsB.push({no,b:1,w:Math.max(1,Math.ceil(hd.length/80)),html:`<span style="${UP}">${esc(hd)}</span>${qu(l.qty,l.unit)}`});
+    raw.forEach(x=>{ const m=kv(x); let html;
+      if(m) html=`<div style="display:flex;padding-left:3mm"><span style="flex:0 0 ${lw.toFixed(1)}ch;font-weight:700;${UP}">${esc(m[1])}</span><span style="flex:0 0 2.5ch;font-weight:700">:</span><span style="flex:1;${UP}${x.bold?';font-weight:700':''}">${esc(m[2])}</span></div>`;
+      else { const nm=x.name.replace(/^-\s*/,''); html=`<div style="padding-left:3mm"><span style="${UP}">${x.bold?'':'- '}${esc(nm)}</span>${qu(x.qty,x.unit)}</div>`; }
+      rowsB.push({b:x.bold&&!m?1:0,html,w:Math.max(1,Math.ceil((m?m[2].length:x.name.length)/(m?70:90)))}); });
+    rowsB.push({blank:1});
   }); }
   else lines.forEach(l=>{
     const out=l.att?rowsB:rows;
@@ -2861,7 +2873,7 @@ function quoteDocHtml(q,withCss=true){
   });
   [rows,rowsB].forEach(a=>{ while(a.length&&a[a.length-1].blank) a.pop(); });
   const CAP1=29, CAP2=53;
-  const wt=r=>r.blank?1:Math.max(1,Math.ceil(String(r.desc||'').length/(r.b?38:42)));
+  const wt=r=>r.blank?1:r.w?r.w:Math.max(1,Math.ceil(String(r.desc||'').length/(r.b?38:42)));
   const paginate=(arr,first,cap)=>{ const out=[]; let cur=[],used=0,lim=first; arr.forEach(r=>{ const w=wt(r); if(used+w>lim&&cur.length){ out.push(cur); cur=[]; used=0; lim=cap; if(r.blank) return; } cur.push(r); used+=w; }); if(cur.length) out.push(cur); return out; };
   let p1rows,chunks;
   { const pr=paginate(rows,CAP1,CAP2); p1rows=pr[0]||[]; const overflow=pr.slice(1).flat();
@@ -2871,6 +2883,7 @@ function quoteDocHtml(q,withCss=true){
   const rowTr=(r,h,p2)=>{
     if(r.blank) return `<tr style="height:${qh(h)}"><td colspan="9"></td></tr>`;
     const bd=r.b?' b':'';
+    if(r.html!=null) return `<tr style="height:${qh(h)}"><td class="c b">${r.no||''}</td><td colspan="8" class="${bd}" style="white-space:normal;line-height:1.15;padding-top:.3mm;padding-bottom:.3mm">${r.html}</td></tr>`;
     const hasQ=r.qty!==undefined&&r.qty!==''&&r.qty!==null;
     const qv=hasQ?(/^[\d.]+$/.test(String(r.qty))?n0(r.qty):esc(r.qty)):'';
     return `<tr style="height:${qh(h)}"><td class="c b">${r.no||''}</td><td colspan="3" class="${bd}" style="white-space:normal;line-height:1.15;padding-top:.3mm;padding-bottom:.3mm">${esc(r.desc||'')}</td><td class="c${bd}">${esc(r.unit||'')}</td><td class="c${bd}">${qv}</td><td class="r">${p2||r.price==null?'':qfFmt(r.price)}</td><td></td><td class="r">${r.amt==null?'':qfFmt(r.amt)}</td></tr>`;
@@ -2948,7 +2961,7 @@ function quoteModal(src){
       d.lumpMode?null:h('td',{class:'num',id:'ql'+i},n2(num(l.qty)*num(l.price))),
       h('td',{style:'white-space:nowrap'},
         h('button',{class:'btn small','aria-label':'เลื่อนขึ้น',disabled:i===0,onclick:()=>{[d.lines[i-1],d.lines[i]]=[d.lines[i],d.lines[i-1]];drawLines();}},'↑'),' ',
-        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},d.headMode?h('input',{type:'checkbox',checked:!!l.p1,style:'width:auto',onchange:e=>l.p1=e.target.checked}):h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),d.headMode?'แสดงรายละเอียดนี้ในหน้าแรกด้วย (ไม่ติ๊ก = รายละเอียดไปใบแนบ หน้า 2)':'ไปอยู่ในใบแนบ หน้า 2'),h('textarea',{rows:d.headMode?3:2,'aria-label':'รายการย่อย',placeholder:d.headMode?'รายละเอียดของหัวข้อนี้ (แสดงในใบแนบ หน้า 2 ใต้หัวข้อเดียวกัน) พิมพ์บรรทัดละ 1 รายการ เช่น  Motor breaker : Schneider  หรือ  ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา':'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
+        h('button',{class:'btn small danger','aria-label':'ลบแถว',onclick:()=>{d.lines.splice(i,1);drawLines();drawSum();}},'ลบ'))),h('tr',null,h('td',{colspan:6},h('label',{style:'display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;color:var(--ink)'},d.headMode?h('input',{type:'checkbox',checked:!!l.p1,style:'width:auto',onchange:e=>l.p1=e.target.checked}):h('input',{type:'checkbox',checked:!!l.att,style:'width:auto',onchange:e=>l.att=e.target.checked}),d.headMode?'แสดงรายละเอียดนี้ในหน้าแรกด้วย (ไม่ติ๊ก = รายละเอียดไปใบแนบ หน้า 2)':'ไปอยู่ในใบแนบ หน้า 2'),h('textarea',{rows:d.headMode?3:2,'aria-label':'รายการย่อย',placeholder:d.headMode?'รายละเอียดของหัวข้อนี้ (แสดงในใบแนบ หน้า 2 ใต้หัวข้อเดียวกัน เป็นตัวพิมพ์ใหญ่ทั้งหมด) พิมพ์บรรทัดละ 1 รายการ เช่น  Motor breaker : Acti9 16A  (ส่วนหน้า : เป็นตัวหนา จัดคอลัมน์ให้ตรงกัน)  หรือ  ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าบรรทัดให้เป็นตัวหนาทั้งบรรทัด':'รายการย่อยใต้รายการนี้ (พิมพ์บรรทัดละ 1 รายการ: ชื่อ | หน่วย | จำนวน  — ใส่ * หน้าชื่อให้เป็นตัวหนา)',style:'font-size:12px',oninput:e=>l.sub=e.target.value},l.sub||'')))]));
     if(!d.lines.length) tb.append(h('tr',null,h('td',{colspan:6,class:'empty'},'ยังไม่มีรายการ')));
   }
   const lt=i=>{ const c=$('#ql'+i); if(c) c.textContent=n2(num(d.lines[i].qty)*num(d.lines[i].price)); };
