@@ -1963,6 +1963,7 @@ function openModal(title,body,footerBtns){
     h('header',null,h('h2',{style:'margin:0'},title),h('button',{class:'btn small',onclick:()=>tryClose(),'aria-label':'ปิด'},'ปิด')),
     body,h('footer',null,...(footerBtns||[])));
   _mDirty=(_pt===title)?_pd:false; _mTitle=title; ['input','change','click'].forEach(ev=>m.addEventListener(ev,e=>{ if(e.target.closest&&e.target.closest('header')) return; _mDirty=true; }));
+  { const ft=m.querySelector(':scope > footer'); if(ft) ft.addEventListener('click',e=>{ const bt=e.target.closest&&e.target.closest('button'); if(bt&&/^(ปิด|ยกเลิก)$/.test(bt.textContent.trim())){ e.stopPropagation(); e.preventDefault(); tryClose(); } },true); }
   let bgDown=false;
   $('#layer').append(h('div',{class:'modal-bg',
     onmousedown:e=>{ const bg=e.currentTarget; bgDown=e.target===bg&&e.clientX<bg.clientWidth&&e.clientY<bg.clientHeight; },
