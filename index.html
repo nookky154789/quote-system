@@ -3616,9 +3616,9 @@ function poModal(src){
   function showMix(){ const g=groups(); const ks=[...g.keys()].map(k=>k||'ไม่ระบุร้าน'); supInfo.value=ks.length>3?ks.length+' ร้าน':ks.join(', '); if(g.size<2){ mix.style.display='none'; return; } mix.style.display='';
     mix.replaceChildren(h('b',null,'ใบนี้มี '+g.size+' ร้าน — รวมอยู่ในใบเดียว'),' (PDF ใบเดียว มีสรุปยอดตามร้านและตารางเทียบราคา) ',h('details',{style:'margin-top:4px'},h('summary',{style:'cursor:pointer'},'ดูรายชื่อร้านและจำนวนรายการ'),h('div',{style:'max-height:160px;overflow:auto;margin-top:4px'},[...g].sort((a,b)=>b[1].length-a[1].length).map(([k,ls])=>h('div',null,(k||'ไม่ระบุร้าน')+' · '+ls.length+' รายการ'))))); }
   function draw(){
-    tb.replaceChildren(...d.lines.map((l,i)=>h('tr',null,h('td',{class:'mono'},l.code||''),h('td',null,l.name,l.itemId?null:h('div',{class:'hint'},'นอกฐานข้อมูล')),
+    tb.replaceChildren(...d.lines.map((l,i)=>h('tr',null,h('td',{class:'mono',style:l.itemId||!ed?'':'min-width:90px'},(l.itemId||!ed)?(l.code||''):h('input',{value:l.code||'',placeholder:'รหัส','aria-label':'รหัส',oninput:e=>{ l.code=e.target.value; }})),h('td',{style:l.itemId||!ed?'':'min-width:200px'},(l.itemId||!ed)?l.name:h('input',{value:l.name||'',placeholder:'ชื่อรายการ (พิมพ์เอง)','aria-label':'ชื่อรายการ',oninput:e=>{ l.name=e.target.value; }}),l.itemId?null:h('div',{class:'hint'},'รายการอิสระ (นอกฐานข้อมูล)')),
       h('td',{style:'min-width:150px'},supCell(l)),
-      h('td',{style:'width:90px'},ed?h('input',{value:l.qty,inputmode:'decimal','aria-label':'จำนวน',oninput:e=>{ l.qty=e.target.value; sumUp(); }}):n0(l.qty)),h('td',null,l.unit||''),
+      h('td',{style:'width:90px'},ed?h('input',{value:l.qty,inputmode:'decimal','aria-label':'จำนวน',oninput:e=>{ l.qty=e.target.value; sumUp(); }}):n0(l.qty)),h('td',{style:'width:80px'},(l.itemId||!ed)?(l.unit||''):h('input',{value:l.unit||'',placeholder:'หน่วย','aria-label':'หน่วย',oninput:e=>{ l.unit=e.target.value; }})),
       h('td',{style:'width:110px'},ed?h('input',{value:l.price,inputmode:'decimal','aria-label':'ราคา',oninput:e=>{ l.price=e.target.value; sumUp(); }}):n2(l.price)),
       h('td',{class:'num'},n0(l.recv||0)),
       h('td',null,ed?h('button',{class:'btn small danger',onclick:()=>{ d.lines.splice(i,1); draw(); }},'ลบ'):null))));
@@ -3651,7 +3651,7 @@ function poModal(src){
     apprBox,
     h('h2',{style:'margin-top:14px'},'รายการสั่งซื้อ'),mix,
     h('div',{class:'tablewrap'},h('table',null,h('thead',null,h('tr',null,h('th',null,'รหัส'),h('th',null,'รายการ'),h('th',null,'ร้าน'),h('th',null,'จำนวน'),h('th',null,'หน่วย'),h('th',null,'ราคา/หน่วย'),h('th',{class:'num'},'รับแล้ว'),h('th',null,''))),tb)),
-    ed?h('div',{class:'bar',style:'margin-top:8px'},h('div',{style:'min-width:260px'},itemPicker(it=>{ if(d.lines.some(l=>l.itemId===it.id)){ toast('มีรายการนี้แล้ว'); return; } const b=bestSup(it); const nl={k:uid(),itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:1,price:b.price,recv:0,sup:b.name===NO_SUP?'':b.name}; d.lines.push(nl); draw(); },'เพิ่มวัสดุที่จะสั่ง'))):null,
+    ed?h('div',{class:'bar',style:'margin-top:8px'},h('div',{style:'min-width:260px'},itemPicker(it=>{ if(d.lines.some(l=>l.itemId===it.id)){ toast('มีรายการนี้แล้ว'); return; } const b=bestSup(it); const nl={k:uid(),itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:1,price:b.price,recv:0,sup:b.name===NO_SUP?'':b.name}; d.lines.push(nl); draw(); },'เพิ่มวัสดุที่จะสั่ง')),h('button',{class:'btn',onclick:()=>{ d.lines.push({k:uid(),itemId:'',code:'',name:'',unit:'',qty:1,price:'',recv:0,sup:''}); draw(); }},'+ เพิ่มรายการอิสระ (พิมพ์เอง)')):null,
     tot,
     h('div',{class:'field',style:'margin-top:10px'},h('label',{for:'po_note'},'หมายเหตุ'),h('textarea',{id:'po_note',readOnly:!ed,oninput:e=>d.note=e.target.value},d.note||'')));
   const foot=[];
@@ -3661,6 +3661,7 @@ function poModal(src){
   if(!isNew&&canEdit('po')&&['draft','sent','partial'].includes(d.status)) foot.push(h('button',{class:'btn primary',onclick:()=>{ closeModal(); poReceive(S.po.find(x=>x.id===d.id)||d); }},'รับของเข้าสต๊อก'));
   async function saveDoc(forceSplit){
     if(!d.lines.length){ toast('เพิ่มรายการก่อน'); return; }
+    if(d.lines.some(l=>!String(l.name||'').trim())){ toast('รายการอิสระต้องใส่ชื่อรายการ'); return; }
     if(d.lines.some(l=>num(l.qty)<=0)){ toast('จำนวนต้องมากกว่า 0'); return; }
     const prev=S.po.find(x=>x.id===d.id);
     if(apprReq('po')&&d.status!=='draft'&&d.status!=='cancelled'&&!(prev&&prev.appr&&prev.appr.st==='approved')){ toast('ต้องได้รับอนุมัติก่อน จึงจะเปลี่ยนสถานะเป็น "'+PO_ST[d.status][0]+'" ได้'); return; }
