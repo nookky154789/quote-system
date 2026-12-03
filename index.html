@@ -961,18 +961,24 @@ function menuAdminModal(){
   const box=h('div');
   const unassigned=()=>allK.filter(k=>!d.groups.some(g=>g.items.includes(k)));
   const mv=(arr,i,dx)=>{ const j=i+dx; if(j<0||j>=arr.length) return; [arr[i],arr[j]]=[arr[j],arr[i]]; draw(); };
-  const row=(k,gi,i,len)=>h('div',{style:'display:flex;gap:6px;align-items:center;margin:3px 0'},
+  let drag=null;
+  const hl=(el,on)=>{ el.style.outline=on?'2px dashed var(--accent)':''; };
+  const moveItem=(k,toGi,beforeK)=>{ d.groups.forEach(g=>{ g.items=g.items.filter(x=>x!==k); }); if(toGi>=0){ const L=d.groups[toGi].items; const ix=beforeK?L.indexOf(beforeK):-1; if(ix>=0) L.splice(ix,0,k); else L.push(k); } draw(); };
+  const moveGroup=(from,to)=>{ if(from===to) return; const [g]=d.groups.splice(from,1); d.groups.splice(to,0,g); draw(); };
+  const handle=(kind,payload,rowEl)=>h('span',{draggable:'true',title:'ลากเพื่อเลื่อนตำแหน่ง','aria-label':'ลากเพื่อเลื่อน',style:'cursor:grab;padding:0 6px;font-size:16px;color:var(--muted);user-select:none',ondragstart:e=>{ drag={kind,...payload}; try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','m'); }catch(_){} },ondragend:()=>{ drag=null; }},'⠿');
+  const row=(k,gi,i,len)=>{ const r=h('div',{style:'display:flex;gap:6px;align-items:center;margin:3px 0;border-radius:6px',ondragover:e=>{ if(drag&&drag.kind==='item'){ e.preventDefault(); e.stopPropagation(); hl(r,true); } },ondragleave:()=>hl(r,false),ondrop:e=>{ hl(r,false); if(drag&&drag.kind==='item'){ e.preventDefault(); e.stopPropagation(); const k0=drag.k; drag=null; if(k0!==k) moveItem(k0,gi,k); } }},
+    handle('item',{k},null),
     h('input',{value:d.labels[k]||'',placeholder:names[k]||k,'aria-label':'ชื่อเมนู '+(names[k]||k),style:'flex:1;min-width:120px',oninput:e=>{ d.labels[k]=e.target.value; }}),
     h('select',{style:'width:auto','aria-label':'ย้ายกลุ่ม',onchange:e=>{ const to=e.target.value; d.groups.forEach(g=>{ g.items=g.items.filter(x=>x!==k); }); if(to!=='')d.groups[+to].items.push(k); draw(); }},h('option',{value:''},'(ยังไม่จัดกลุ่ม)'),...d.groups.map((g,x)=>h('option',{value:String(x),selected:x===gi},g.name||'กลุ่ม '+(x+1)))),
-    gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ขึ้น',onclick:()=>mv(d.groups[gi].items,i,-1)},'▲'):null,gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ลง',onclick:()=>mv(d.groups[gi].items,i,1)},'▼'):null);
+    gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ขึ้น',onclick:()=>mv(d.groups[gi].items,i,-1)},'▲'):null,gi>=0?h('button',{class:'btn small',type:'button','aria-label':'ลง',onclick:()=>mv(d.groups[gi].items,i,1)},'▼'):null); return r; };
   function draw(){
-    box.replaceChildren(...d.groups.map((g,gi)=>h('div',{class:'card',style:'padding:10px;margin-bottom:10px'},
-      h('div',{style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},h('input',{value:g.name||'',placeholder:'ชื่อกลุ่ม เช่น จัดซื้อ / วิศวกร','aria-label':'ชื่อกลุ่ม',style:'flex:1;font-weight:700',oninput:e=>{ g.name=e.target.value; }}),
+    box.replaceChildren(...d.groups.map((g,gi)=>{ const c=h('div',{class:'card',style:'padding:10px;margin-bottom:10px',ondragover:e=>{ if(drag){ e.preventDefault(); hl(c,true); } },ondragleave:e=>{ if(!c.contains(e.relatedTarget)) hl(c,false); },ondrop:e=>{ hl(c,false); if(!drag) return; e.preventDefault(); const dg=drag; drag=null; if(dg.kind==='group') moveGroup(dg.gi,gi); else moveItem(dg.k,gi,null); }},
+      h('div',{style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},handle('group',{gi},null),h('input',{value:g.name||'',placeholder:'ชื่อกลุ่ม เช่น จัดซื้อ / วิศวกร','aria-label':'ชื่อกลุ่ม',style:'flex:1;font-weight:700',oninput:e=>{ g.name=e.target.value; }}),
         h('button',{class:'btn small',type:'button','aria-label':'กลุ่มขึ้น',onclick:()=>mv(d.groups,gi,-1)},'▲'),h('button',{class:'btn small',type:'button','aria-label':'กลุ่มลง',onclick:()=>mv(d.groups,gi,1)},'▼'),h('button',{class:'btn small danger',type:'button',onclick:()=>{ d.groups.splice(gi,1); draw(); }},'ลบกลุ่ม')),
-      ...g.items.map((k,i)=>row(k,gi,i,g.items.length)),g.items.length?null:h('div',{class:'hint'},'ยังไม่มีเมนูในกลุ่มนี้'))),
-      (()=>{ const u=unassigned(); return u.length?h('div',{class:'card',style:'padding:10px;margin-bottom:10px'},h('div',{class:'hint',style:'margin-bottom:4px'},'ยังไม่จัดกลุ่ม (จะแสดงใต้หัวข้อ "อื่นๆ")'),...u.map(k=>row(k,-1,0,0))):null; })()); }
+      ...g.items.map((k,i)=>row(k,gi,i,g.items.length)),g.items.length?null:h('div',{class:'hint'},'ยังไม่มีเมนูในกลุ่มนี้ (ลากเมนูมาวางที่นี่ได้)')); return c; }),
+      (()=>{ const u=unassigned(); if(!u.length) return null; const c=h('div',{class:'card',style:'padding:10px;margin-bottom:10px',ondragover:e=>{ if(drag&&drag.kind==='item'){ e.preventDefault(); hl(c,true); } },ondragleave:e=>{ if(!c.contains(e.relatedTarget)) hl(c,false); },ondrop:e=>{ hl(c,false); if(drag&&drag.kind==='item'){ e.preventDefault(); const k0=drag.k; drag=null; moveItem(k0,-1,null); } }},h('div',{class:'hint',style:'margin-bottom:4px'},'ยังไม่จัดกลุ่ม (จะแสดงใต้หัวข้อ "อื่นๆ")'),...u.map(k=>row(k,-1,0,0))); return c; })()); }
   draw();
-  const body=h('div',null,h('p',{class:'hint'},'ตั้งชื่อกลุ่มและชื่อเมนูได้ตามต้องการ เช่น กลุ่ม "จัดซื้อ" "วิศวกร" ช่องชื่อเมนูที่เว้นว่างจะใช้ชื่อเดิม · ผู้ใช้ยังเห็นเฉพาะเมนูที่ตนมีสิทธิ์'),
+  const body=h('div',null,h('p',{class:'hint'},'ลากที่จับ ⠿ เพื่อเลื่อนเมนูไปมา หรือย้ายข้ามกลุ่ม (ลากกลุ่มเพื่อสลับลำดับกลุ่ม · มือถือใช้ปุ่ม ▲▼) · ตั้งชื่อกลุ่มและชื่อเมนูได้ตามต้องการ เช่น กลุ่ม "จัดซื้อ" "วิศวกร" ช่องชื่อเมนูที่เว้นว่างจะใช้ชื่อเดิม · ผู้ใช้ยังเห็นเฉพาะเมนูที่ตนมีสิทธิ์'),
     h('div',{class:'bar'},h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups.push({id:uid(),name:'',items:[]}); draw(); }},'+ เพิ่มกลุ่ม'),
       h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=MENU_TPL.map(g=>({id:uid(),name:g.name,items:[...g.items]})); draw(); }},'ใช้แม่แบบแนะนำ (ภาพรวม / วิศวกร / จัดซื้อ-คลัง / ผู้ดูแล)'),
       h('button',{class:'btn small',type:'button',onclick:()=>{ d.groups=[]; d.labels={}; draw(); }},'ล้างทั้งหมด (กลับเป็นเมนูเรียงเดิม)')),box);
