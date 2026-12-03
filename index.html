@@ -3732,41 +3732,65 @@ async function tSvc(d){
   const imgs=await Promise.all((d.photos||[]).map(p=>svcImg(p)));
   const co=S.settings||{}; const e=esc;
   const css=`@page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}body{margin:0;font-family:'Century Gothic','Sarabun','IBM Plex Sans Thai',sans-serif;font-size:9.5pt;color:#111;line-height:1.35}
+.pg{page-break-after:always;break-after:page;position:relative;min-height:276mm}.pg:last-child{page-break-after:auto;break-after:auto}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #000;padding-bottom:3mm}.co{font-size:16pt;font-weight:700}.sm{font-size:8pt}.hd img{height:11mm}
+.mh{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #000;padding-bottom:1.5mm;margin-bottom:3mm;font-size:8.5pt;white-space:nowrap;gap:4mm}.mh b{font-size:10pt}.mh b{font-size:11pt}
+.ft{position:absolute;left:0;right:0;bottom:0;border-top:1px solid #999;padding-top:1.5mm;font-size:8pt;color:#444;display:flex;justify-content:space-between}
 .ti{text-align:center;font-size:15pt;font-weight:700;margin:3mm 0 1mm}.tn{text-align:center;margin-bottom:3mm}
 h3{font-size:10pt;margin:4mm 0 1.2mm;padding:1mm 2mm;background:#eef2f6;border-left:3px solid #1d4f8c;break-after:avoid}
-table{width:100%;border-collapse:collapse}tr{break-inside:avoid}td,th{border:1px solid #888;padding:1mm 2mm;vertical-align:top;text-align:left}th{background:#f3f3f3;font-size:8.5pt}.k{width:20%;background:#fafafa;font-weight:700}.c{text-align:center}.r{text-align:right}
-.box{border:1px solid #888;padding:2mm;min-height:10mm;white-space:pre-wrap}.ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.ph figure{margin:0;border:1px solid #888;padding:1.5mm;break-inside:avoid}.ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.ph.c3{grid-template-columns:1fr 1fr 1fr}.ph figure{margin:0;border:1px solid #888;padding:1.5mm;break-inside:avoid}.ph img{width:100%;height:50mm;object-fit:contain;background:#f6f6f6;display:block}.ph.c3 img{height:40mm}.ph figcaption{font-size:8.5pt;margin-top:1mm}.ph.c3 figcaption{font-size:7.5pt}
-.ba{display:grid;grid-template-columns:1fr 1fr;gap:0 6mm;border:1.2px solid #444;padding:3mm;background:#fcfcfc}.ba .hb,.ba .ha{text-align:center;font-weight:700;padding:2mm;color:#fff;font-size:11pt;letter-spacing:.5px;margin-bottom:2.5mm;border-radius:1mm}.ba .hb{background:#8a5a1a}.ba .ha{background:#1d6b3a}.ba figure{margin:0 0 3mm;padding:1.5mm;break-inside:avoid;border-width:1.2px;border-style:solid}.ba .fb{border-color:#8a5a1a;background:#fbf5ec}.ba .fa{border-color:#1d6b3a;background:#eef7f1}.ba figcaption{border-top:1px solid #ccc;padding-top:1mm}.ba img{width:100%;height:44mm;object-fit:contain;background:#f6f6f6;display:block}.ba figcaption{font-size:8.5pt;margin-top:1mm}.ba .em{border:1px dashed #bbb;margin:0 0 3mm;min-height:20mm}
-.sub{font-size:10pt;font-weight:700;margin:4mm 0 0;padding:1.5mm 3mm;color:#fff;background:#1d4f8c;border-radius:1mm 1mm 0 0}.gp{border:1.2px solid #1d4f8c;padding:3mm;background:#f6f9fc}.gp .ph{gap:3mm}
-.sg{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:3mm;break-inside:avoid}.sg div{border:1px solid #888;padding:2mm;text-align:center}.sg img{height:14mm;max-width:100%}.sg .l{height:14mm;display:flex;align-items:center;justify-content:center}
-.st{display:inline-block;padding:.5mm 3mm;border:1px solid #333;border-radius:3mm;font-weight:700}`;
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #888;padding:1mm 2mm;vertical-align:top;text-align:left}th{background:#f3f3f3;font-size:8.5pt}tr{break-inside:avoid}.k{width:20%;background:#fafafa;font-weight:700}.c{text-align:center}.r{text-align:right}
+.box{border:1px solid #888;padding:2mm;min-height:10mm;white-space:pre-wrap}
+.cv{margin-top:14mm;text-align:center}.cv .t1{font-size:26pt;font-weight:700;letter-spacing:1px}.cv .t2{font-size:13pt;margin-top:2mm;color:#333}.cv .no{display:inline-block;margin-top:6mm;border:1.5px solid #1d4f8c;color:#1d4f8c;padding:2mm 8mm;font-size:14pt;font-weight:700;border-radius:2mm}
+.ci{margin-top:12mm}.ci td{font-size:10.5pt;padding:2.2mm 3mm}.ci .k{width:24%}
+.sg{position:absolute;left:0;right:0;bottom:12mm;display:grid;grid-template-columns:1fr 1fr;gap:8mm}.sg div{border:1.2px solid #444;padding:2.5mm;text-align:center}.sg .l{height:30mm;display:flex;align-items:center;justify-content:center;border:0;padding:0}.sg img{max-height:28mm;max-width:100%}.sg b{display:block;border-bottom:1px solid #888;padding-bottom:1.5mm;margin-bottom:1mm}
+.st{display:inline-block;padding:.5mm 3mm;border:1px solid #333;border-radius:3mm;font-weight:700}
+.fr{border:1.4px solid #444;padding:3mm;background:#fcfcfc}.ba{display:grid;grid-template-columns:1fr 1fr;gap:0 6mm}.hb,.ha,.hg{text-align:center;font-weight:700;padding:2mm;color:#fff;font-size:11pt;letter-spacing:.5px;margin-bottom:2.5mm;border-radius:1mm}.hb{background:#8a5a1a}.ha{background:#1d6b3a}.hg{background:#1d4f8c;grid-column:1/-1}
+figure{margin:0 0 3mm;padding:1.5mm;break-inside:avoid;border:1.2px solid #888;background:#fff}figure img{width:100%;height:60mm;object-fit:contain;background:#f6f6f6;display:block}figcaption{font-size:8.5pt;margin-top:1mm;border-top:1px solid #ccc;padding-top:1mm}
+.fb{border-color:#8a5a1a;background:#fbf5ec}.fa{border-color:#1d6b3a;background:#eef7f1}.em{border:1px dashed #bbb;margin:0 0 3mm;min-height:20mm}.gd{display:grid;grid-template-columns:1fr 1fr;gap:0 6mm}`;
   const row=(a,b,c2,d2)=>`<tr><td class="k">${a}</td><td>${e(b||'')}</td><td class="k">${c2}</td><td>${e(d2||'')}</td></tr>`;
   const hrs=svcHours(d);
-  const partsTbl=m=>{ const L=(d.parts||[]).filter(p=>p.mode===m); if(!L.length) return ''; return `<h3>${m==='used'?'อะไหล่ / วัสดุที่ใช้ในงานนี้ (ใช้แล้ว)':m==='wd'?'รายการที่ต้องเบิกจากสต๊อก':'รายการที่ต้องสั่งซื้อ'}</h3><table><tr><th class="c" style="width:7%">#</th><th style="width:20%">รหัส</th><th>รายการ</th><th class="c" style="width:10%">จำนวน</th><th class="c" style="width:10%">หน่วย</th><th style="width:22%">หมายเหตุ</th></tr>${L.map((p,i)=>`<tr><td class="c">${i+1}</td><td>${e(p.code||'')}</td><td>${e(p.name||'')}</td><td class="r">${n0(p.qty)}</td><td class="c">${e(p.unit||'')}</td><td>${e(p.remark||'')}</td></tr>`).join('')}</table>`; };
   const tasks=(d.tasks||[]).filter(t=>String(t.text||'').trim());
   const ck=(d.checklist||[]).filter(c=>String(c.t||'').trim());
   const photos=(d.photos||[]).map((p,i)=>({p,u:imgs[i],n:i+1})).filter(x=>x.u);
-  const fig=(x,c)=>`<figure class="${c||''}"><img src="${x.u}" alt=""><figcaption><b>รูปที่ ${x.n}</b> ${e(x.p.cap||'')}</figcaption></figure>`;
-  const phHtml=()=>{ const bf=photos.filter(x=>x.p.phase==='before'), af=photos.filter(x=>(x.p.phase||'after')==='after'), md=photos.filter(x=>x.p.phase==='during'), ot=photos.filter(x=>x.p.phase==='other'); let s='';
-    if(bf.length||af.length){ const n=Math.max(bf.length,af.length); s+='<div class="ba"><div class="hb">ก่อนดำเนินการ (BEFORE)</div><div class="ha">หลังดำเนินการ (AFTER)</div>'; for(let i=0;i<n;i++) s+=(bf[i]?fig(bf[i],'fb'):'<div class="em"></div>')+(af[i]?fig(af[i],'fa'):'<div class="em"></div>'); s+='</div>'; }
-    const grid=(ttl,L)=>L.length?`<div class="sub">${ttl}</div><div class="gp"><div class="ph${L.length>4?' c3':''}">${L.map(x=>fig(x)).join('')}</div></div>`:'';
-    return s+grid('ภาพระหว่างดำเนินการ',md)+grid('ภาพอื่นๆ',ot); };
   const sub=d.type==='pm'?'PREVENTIVE MAINTENANCE REPORT':'SERVICE REPORT';
-  const html=`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${e(d.no)}</title><style>@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');${css}</style></head><body>
-<div class="hd"><div><div class="co">${e(co.company||'')}</div><div class="sm">${e(String(co.address||'').replace(/\n/g,' '))}</div><div class="sm">${[co.phone?'Tel : '+e(co.phone):'',co.email?'E-mail : '+e(co.email):''].filter(Boolean).join(' ')}</div></div><img src="${QF_LOGO}" alt=""></div>
-<div class="ti">${sub}</div><div class="tn">เลขที่ ${e(d.no||'')} &nbsp;·&nbsp; วันที่ ${e(thDate(d.date))}</div>
-<h3>1. ข้อมูลงานบริการ</h3><table>${row('ลูกค้า',d.customer,'ประเภทงาน',SVC_TYPES[d.type])}${row('สถานที่ / หน้างาน',d.site,'ช่างผู้ให้บริการ',d.engineers)}${row('เครื่อง / อุปกรณ์',d.machine,'Serial No.',d.serial)}${row('ผู้ติดต่อฝั่งลูกค้า',[d.contact,d.contactTel].filter(Boolean).join(' / '),'เวลาเข้า – ออก',[d.timeIn,d.timeOut].filter(Boolean).join(' – ')+(hrs?' ('+hrs+' ชม.)':''))}</table>
-${d.problem?`<h3>2. อาการ / สิ่งที่ลูกค้าแจ้ง</h3><div class="box">${e(d.problem)}</div>`:''}
-${d.findings?`<h3>3. ผลการตรวจสอบ / สาเหตุที่พบ</h3><div class="box">${e(d.findings)}</div>`:''}
-${tasks.length?`<h3>4. งานที่ดำเนินการ</h3><table>${tasks.map((t,i)=>`<tr><td class="c" style="width:7%">${i+1}</td><td style="white-space:pre-wrap">${e(t.text)}</td></tr>`).join('')}</table>`:''}
-${ck.length?`<h3>5. รายการตรวจเช็ค (Checklist)</h3><table><tr><th class="c" style="width:7%">#</th><th>รายการ</th><th class="c" style="width:16%">ผล</th><th style="width:26%">หมายเหตุ</th></tr>${ck.map((c,i)=>`<tr><td class="c">${i+1}</td><td>${e(c.t)}</td><td class="c">${e(SVC_CK[c.st]||'')}</td><td>${e(c.remark||'')}</td></tr>`).join('')}</table>`:''}
-${partsTbl('used')}${partsTbl('wd')}${partsTbl('po')}
-${photos.length?`<h3>6. รูปภาพประกอบ</h3>${phHtml()}`:''}
-<div style="break-inside:avoid"><h3>7. สรุปผลและข้อเสนอแนะ</h3><div class="box">${e(d.summary||'-')}</div>${d.recommend?`<div class="box" style="margin-top:2mm"><b>ข้อเสนอแนะ:</b> ${e(d.recommend)}</div>`:''}
-<p>สถานะเครื่องหลังเสร็จงาน: <span class="st">${e(SVC_MS[d.machineStatus]||'')}</span>${d.nextPm?' &nbsp; กำหนด PM ครั้งถัดไป: <b>'+e(thDate(d.nextPm))+'</b>':''}</p>
-<div class="sg"><div><b>ผู้ให้บริการ (ช่าง)</b><div class="l">${d.sigTech?`<img src="${d.sigTech}" alt="">`:''}</div>(${e(d.engineers||'')})<br>${e(thDate(d.date))}</div><div><b>ผู้รับบริการ (ลูกค้า) — ยืนยันรับงาน</b><div class="l">${d.sigCust?`<img src="${d.sigCust}" alt="">`:''}</div>(${e(d.custName||'')}) ${e(d.custTitle||'')}<br>${e(thDate(d.date))}</div></div></div>
-</body></html>`;
+  const fig=(x,c)=>`<figure class="${c||''}"><img src="${x.u}" alt=""><figcaption><b>รูปที่ ${x.n}</b> ${e(x.p.cap||'')}</figcaption></figure>`;
+  const chunk=(a,n)=>{ const o=[]; for(let i=0;i<a.length;i+=n) o.push(a.slice(i,i+n)); return o; };
+  const pages=[]; /* [title, body] */
+  /* หน้าปก */
+  const cover=`<div class="hd"><div><div class="co">${e(co.company||'')}</div><div class="sm">${e(String(co.address||'').replace(/\n/g,' '))}</div><div class="sm">${[co.phone?'Tel : '+e(co.phone):'',co.email?'E-mail : '+e(co.email):''].filter(Boolean).join(' ')}</div></div><img src="${QF_LOGO}" alt=""></div>
+<div class="cv"><div class="t1">${d.type==='pm'?'PREVENTIVE MAINTENANCE':'SERVICE'}<br>REPORT</div><div class="t2">${d.type==='pm'?'รายงานการบำรุงรักษาเชิงป้องกัน':'รายงานการให้บริการ'}</div><div class="no">${e(d.no||'')}</div></div>
+<table class="ci">${row('ลูกค้า',d.customer,'วันที่',thDate(d.date))}${row('สถานที่ / หน้างาน',d.site,'ประเภทงาน',SVC_TYPES[d.type])}${row('เครื่อง / อุปกรณ์',d.machine,'Serial No.',d.serial)}${row('ผู้ติดต่อฝั่งลูกค้า',[d.contact,d.contactTel].filter(Boolean).join(' / '),'ช่างผู้ให้บริการ',d.engineers)}${row('เวลาเข้า – ออก',[d.timeIn,d.timeOut].filter(Boolean).join(' – ')+(hrs?' ('+hrs+' ชม.)':''),'สถานะเครื่อง',SVC_MS[d.machineStatus])}</table>
+<div class="sg"><div><b>ผู้ให้บริการ (ช่าง)</b><div class="l">${d.sigTech?`<img src="${d.sigTech}" alt="">`:''}</div>(${e(d.engineers||'')})<br>วันที่ ${e(thDate(d.date))}</div><div><b>ผู้รับบริการ (ลูกค้า) — ยืนยันรับงาน</b><div class="l">${d.sigCust?`<img src="${d.sigCust}" alt="">`:''}</div>(${e(d.custName||'')}) ${e(d.custTitle||'')}<br>วันที่ ${e(thDate(d.date))}</div></div>`;
+  pages.push(['',cover]);
+  /* รายละเอียดงาน */
+  let p2=''; if(d.problem) p2+=`<h3>อาการ / สิ่งที่ลูกค้าแจ้ง</h3><div class="box">${e(d.problem)}</div>`;
+  if(d.findings) p2+=`<h3>ผลการตรวจสอบ / สาเหตุที่พบ</h3><div class="box">${e(d.findings)}</div>`;
+  if(tasks.length) p2+=`<h3>งานที่ดำเนินการ</h3><table>${tasks.map((t,i)=>`<tr><td class="c" style="width:7%">${i+1}</td><td style="white-space:pre-wrap">${e(t.text)}</td></tr>`).join('')}</table>`;
+  const ckT=L=>`<table><tr><th class="c" style="width:7%">#</th><th>รายการ</th><th class="c" style="width:16%">ผล</th><th style="width:26%">หมายเหตุ</th></tr>${L.map(x=>`<tr><td class="c">${x.i+1}</td><td>${e(x.c.t)}</td><td class="c">${e(SVC_CK[x.c.st]||'')}</td><td>${e(x.c.remark||'')}</td></tr>`).join('')}</table>`;
+  const ckL=ck.map((c,i)=>({c,i}));
+  if(ck.length<=12){ if(ck.length) p2+=`<h3>รายการตรวจเช็ค (Checklist)</h3>`+ckT(ckL); if(p2) pages.push(['รายละเอียดงานบริการ',p2]); }
+  else { if(p2) pages.push(['รายละเอียดงานบริการ',p2]); chunk(ckL,24).forEach((L,i)=>pages.push(['รายการตรวจเช็ค (Checklist)',`<h3>รายการตรวจเช็ค (Checklist)${i?' (ต่อ)':''}</h3>`+ckT(L)])); }
+  /* อะไหล่ */
+  const pr=[]; ['used','wd','po'].forEach(m=>{ (d.parts||[]).filter(p=>p.mode===m).forEach((p,i)=>pr.push({m,p,i})); });
+  const pTtl={used:'อะไหล่ / วัสดุที่ใช้ในงานนี้ (ใช้แล้ว)',wd:'รายการที่ต้องเบิกจากสต๊อก',po:'รายการที่ต้องสั่งซื้อ'};
+  const pTbl=(m,L)=>`<h3>${pTtl[m]}</h3><table><tr><th class="c" style="width:7%">#</th><th style="width:20%">รหัส</th><th>รายการ</th><th class="c" style="width:10%">จำนวน</th><th class="c" style="width:10%">หน่วย</th><th style="width:22%">หมายเหตุ</th></tr>${L.map(x=>`<tr><td class="c">${x.i+1}</td><td>${e(x.p.code||'')}</td><td>${e(x.p.name||'')}</td><td class="r">${n0(x.p.qty)}</td><td class="c">${e(x.p.unit||'')}</td><td>${e(x.p.remark||'')}</td></tr>`).join('')}</table>`;
+  const sumH=`<h3>สรุปผลและข้อเสนอแนะ</h3><div class="box">${e(d.summary||'-')}</div>${d.recommend?`<div class="box" style="margin-top:2mm"><b>ข้อเสนอแนะ:</b> ${e(d.recommend)}</div>`:''}<p>สถานะเครื่องหลังเสร็จงาน: <span class="st">${e(SVC_MS[d.machineStatus]||'')}</span>${d.nextPm?' &nbsp; กำหนด PM ครั้งถัดไป: <b>'+e(thDate(d.nextPm))+'</b>':''}</p>`;
+  const prP=[]; let cur=[],cnt=0; pr.forEach(x=>{ if(cnt>=22){ prP.push(cur); cur=[]; cnt=0; } cur.push(x); cnt++; }); if(cur.length) prP.push(cur);
+  let sumDone=false;
+  prP.forEach((L,pi)=>{ let b=''; ['used','wd','po'].forEach(m=>{ const s=L.filter(x=>x.m===m); if(s.length) b+=pTbl(m,s); }); const last=pi===prP.length-1; if(last&&pr.length<=14){ b+=sumH; sumDone=true; } pages.push([(sumDone&&last?'อะไหล่ และสรุปผล':'อะไหล่ / วัสดุ'+(pi?' (ต่อ)':'')),b]); });
+  /* รูปภาพ */
+  const bf=photos.filter(x=>x.p.phase==='before'), af=photos.filter(x=>(x.p.phase||'after')==='after'), md=photos.filter(x=>x.p.phase==='during'), ot=photos.filter(x=>x.p.phase==='other');
+  if(bf.length||af.length){ const n=Math.max(bf.length,af.length), PER=3, tot=Math.ceil(n/PER);
+    for(let k=0;k<tot;k++){ let s=''; for(let i=k*PER;i<Math.min(n,(k+1)*PER);i++) s+=(bf[i]?fig(bf[i],'fb'):'<div class="em"></div>')+(af[i]?fig(af[i],'fa'):'<div class="em"></div>');
+      pages.push(['รูปภาพประกอบ — ก่อน / หลังดำเนินการ'+(tot>1?` (${k+1}/${tot})`:''),`<div class="fr"><div class="ba"><div class="hb">ก่อนดำเนินการ (BEFORE)</div><div class="ha">หลังดำเนินการ (AFTER)</div>${s}</div></div>`]); } }
+  const grp=(ttl,L)=>`<div class="fr" style="margin-bottom:4mm"><div class="gd"><div class="hg">${ttl}</div>${L.map(x=>fig(x)).join('')}</div></div>`;
+  if(md.length+ot.length<=4&&md.length&&ot.length) pages.push(['รูปภาพประกอบ — ระหว่างดำเนินการ / อื่นๆ',grp('ภาพระหว่างดำเนินการ',md)+grp('ภาพอื่นๆ',ot)]);
+  else [['ภาพระหว่างดำเนินการ',md],['ภาพอื่นๆ',ot]].forEach(([ttl,L])=>{ const ch=chunk(L,6); ch.forEach((c,k)=>pages.push(['รูปภาพประกอบ — '+ttl+(ch.length>1?` (${k+1}/${ch.length})`:''),grp(ttl+(ch.length>1?` (${k+1}/${ch.length})`:''),c)])); });
+  /* สรุป (ท้ายเล่ม) */
+  if(!sumDone) pages.push(['สรุปผลและข้อเสนอแนะ',sumH]);
+  const N=pages.length;
+  const body=pages.map((pg,i)=>`<section class="pg">${i?`<div class="mh"><span><b>${e(co.company||'')}</b></span><span>${e(d.no||'')} · ${e(pg[0])}</span></div>`:''}${pg[1]}<div class="ft"><span>${e(d.customer||'')} · ${e(d.machine||'')}</span><span>หน้า ${i+1} / ${N}</span></div></section>`).join('');
+  const html=`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${e(d.no)}</title><style>@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');${css}</style></head><body>${body}</body></html>`;
   return {name:'ServiceReport '+(d.no||''),title:'Service Report '+(d.no||''),html,landscape:false};
 }
 
