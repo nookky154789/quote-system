@@ -1962,7 +1962,7 @@ function openModal(title,body,footerBtns){
   const m=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':title},
     h('header',null,h('h2',{style:'margin:0'},title),h('button',{class:'btn small',onclick:()=>tryClose(),'aria-label':'ปิด'},'ปิด')),
     body,h('footer',null,...(footerBtns||[])));
-  _mDirty=(_pt===title)?_pd:false; _mTitle=title; m.addEventListener('input',()=>{_mDirty=true;}); m.addEventListener('change',()=>{_mDirty=true;});
+  _mDirty=(_pt===title)?_pd:false; _mTitle=title; ['input','change','click'].forEach(ev=>m.addEventListener(ev,e=>{ if(e.target.closest&&e.target.closest('header')) return; _mDirty=true; }));
   let bgDown=false;
   $('#layer').append(h('div',{class:'modal-bg',
     onmousedown:e=>{ const bg=e.currentTarget; bgDown=e.target===bg&&e.clientX<bg.clientWidth&&e.clientY<bg.clientHeight; },
