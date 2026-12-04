@@ -351,6 +351,12 @@ nav.rail .moreb{display:none}
   nav.rail .moreb .ic{font-size:22px;line-height:1.1;display:block}
   .btn.small{min-height:44px}
 }
+.dfbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:0 0 10px;padding:6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.dfbar .dfl{font-size:12px;color:var(--muted,#667);margin-right:2px;white-space:nowrap}
+.dfbar .btn,.dfbar .btn.small{min-height:28px;padding:2px 10px;font-size:13px;border-radius:99px;box-shadow:none;line-height:1.4}
+.dfbar .btn.primary{font-weight:600}
+.dfbar .dfsep{width:1px;height:18px;background:var(--line);margin:0 4px}
+select.dfsel{width:auto;max-width:150px;min-height:28px;padding:2px 6px;font-size:13px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -2307,7 +2313,7 @@ function vBoms(){
     canEdit('boms')?h('button',{class:'btn primary',onclick:()=>bomModal(bomBlank(),true)},'สร้าง BOM ใหม่'):null,exportBtns(()=>tBomList(_bomList)),
     missing?h('button',{class:'btn',onclick:bomsImport},`นำเข้าแม่แบบจาก Excel ${missing} รายการ`):null,
     h('button',{class:'btn',onclick:bomHelp},'วิธีคิด / สูตร')));
-  el.append(h('div',{id:'bomfolders',style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px'}));
+  el.append(h('div',{id:'bomfolders',class:'dfbar'}));
   el.append(h('div',{class:'tablewrap',id:'bomwrap'}));
   setTimeout(()=>{drawBomFolders();renderBomRows();},0);
   return el;
@@ -2316,8 +2322,8 @@ function drawBomFolders(){
   const w=$('#bomfolders'); if(!w) return; const fl=bomFolderList();
   const cnt=f=>f==='*'?S.boms.length:f===''?S.boms.filter(b=>!b.folder).length:S.boms.filter(b=>b.folder===f).length;
   const chip=(f,t)=>h('button',{class:'btn small'+(bomFolder===f?' primary':''),onclick:()=>{bomFolder=f;drawBomFolders();renderBomRows();}},t+' ('+cnt(f)+')');
-  w.replaceChildren(chip('*','ทั้งหมด'),chip('','ไม่มีโฟลเดอร์'),...fl.map(f=>chip(f,'📁 '+f)),
-    canEdit('boms')?h('button',{class:'btn small',onclick:bomFolderAdd},'+ โฟลเดอร์ใหม่'):null,
+  w.className='dfbar'; w.replaceChildren(h('span',{class:'dfl'},'📁 โฟลเดอร์:'),chip('*','ทั้งหมด'),chip('','ไม่มี'),fl.length?h('span',{class:'dfsep'}):null,...fl.map(f=>chip(f,f)),
+    canEdit('boms')?h('button',{class:'btn small',onclick:bomFolderAdd},'+ เพิ่ม'):null,
     ...(bomFolder&&bomFolder!=='*'?[h('span',null,h('button',{class:'btn small',onclick:()=>bomFolderRename(bomFolder)},'เปลี่ยนชื่อ'),' ',h('button',{class:'btn small danger',onclick:()=>bomFolderDelete(bomFolder)},'ลบโฟลเดอร์'))]:[]));
 }
 async function bomMove(b,f){ await put('boms',b.id,{...b,folder:f}); }
@@ -2334,7 +2340,7 @@ function renderBomRows(){
   w.replaceChildren(h('table',null,h('tr',null,h('th',null,'BOM'),h('th',null,'ลูกค้า / ที่มา'),h('th',null,'ประเภท'),h('th',null,'แบบแนบ'),h('th',{class:'num'},'รายการ'),h('th',{class:'num'},'รวม (รวมสำรอง)'),h('th',null,'แก้ไขเมื่อ / โดย'),h('th',null,'')),
     list.map(({b,c})=>{ return h('tr',null,
       h('td',null,b.title||'(ไม่มีชื่อ)',' ',b.master?h('span',{class:'pill good'},'ต้นฉบับ'):null,c.errs?h('span',{class:'pill bad',title:'มีสูตรที่คำนวณไม่ได้'},c.errs+' สูตรมีปัญหา'):null),
-      h('td',{class:'hint'},b.customer||'',h('div',null,h('select',{style:'width:auto;font-size:12px;padding:2px 4px','aria-label':'ย้ายไปโฟลเดอร์',onchange:async e=>{ await bomMove(b,e.target.value); }},h('option',{value:''},'— ไม่มีโฟลเดอร์ —'),...bomFolderList().map(f=>h('option',{value:f,selected:f===(b.folder||'')},'📁 '+f))))),h('td',null,h('span',{class:'pill mute'},BKIND[b.kind]||'อื่นๆ')),
+      h('td',{class:'hint'},b.customer||'',h('div',null,h('select',{class:'dfsel','aria-label':'ย้ายไปโฟลเดอร์',onchange:async e=>{ await bomMove(b,e.target.value); }},h('option',{value:''},'— ไม่มีโฟลเดอร์ —'),...bomFolderList().map(f=>h('option',{value:f,selected:f===(b.folder||'')},'📁 '+f))))),h('td',null,h('span',{class:'pill mute'},BKIND[b.kind]||'อื่นๆ')),
       h('td',null,(()=>{ const fl=b.files||[], m=fl.filter(f=>f.kind==='mech').length, e=fl.filter(f=>f.kind==='elec').length; return (m||e)?h('span',null,m?h('button',{class:'btn small',style:'margin:2px 4px 2px 0;white-space:nowrap',title:'เปิดดูแบบเครื่องจักร '+m+' ไฟล์',onclick:()=>bomOpenDrawings(b,'mech')},'📄 ดูแบบกล'+(m>1?' ('+m+')':'')):null,e?h('button',{class:'btn small',style:'margin:2px 0;white-space:nowrap',title:'เปิดดูแบบไฟฟ้า '+e+' ไฟล์',onclick:()=>bomOpenDrawings(b,'elec')},'⚡ ดูแบบไฟฟ้า'+(e>1?' ('+e+')':'')):null):h('span',{class:'hint'},'-'); })()),
       h('td',{class:'num'},(b.lines||[]).length),h('td',{class:'num'},n2(c.total)),h('td',{class:'hint',style:'white-space:nowrap'},modDate(b.modAt),b.modBy?h('div',null,b.modBy):null),
       h('td',{style:'white-space:nowrap'},rowExp(()=>tBom(b)),' ',h('button',{class:'btn small primary',onclick:()=>bomModal(b)},'เปิด/แก้ไข'),' ',canEdit('ja')?h('button',{class:'btn small',title:'สร้างมอบหมายงาน จากรายการใน BOM นี้',onclick:()=>bomToJa(b)},'มอบหมายงาน'):null,' ',bomCanMake()?h('button',{class:'btn small',title:'สร้างใบงานจาก BOM นี้ เลือกปลายทาง: ใบขอซื้อ (ฟอร์มช่าง/จัดซื้อ) หรือใบเบิกของ',onclick:()=>bomMake(b)},'สร้างใบงาน'):null,' ',canEdit('boms')?h('button',{class:'btn small',onclick:()=>bomDup(b)},'ทำสำเนา'):null));})));
@@ -2788,13 +2794,13 @@ function dfBar(k){
   const fl=dfList(k), cur=DFCUR[k], ed=canEdit(k);
   const cnt=f=>f==='*'?S[k].length:S[k].filter(x=>(x.folder||'')===f).length;
   const chip=(f,t)=>h('button',{class:'btn small'+(cur===f?' primary':''),onclick:()=>{ DFCUR[k]=f; render(); }},t+' ('+cnt(f)+')');
-  return h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px'},chip('*','ทั้งหมด'),chip('','ไม่มีโฟลเดอร์'),...fl.map(f=>chip(f,'📁 '+f)),
-    ed?h('button',{class:'btn small',onclick:()=>dfAdd(k)},'+ โฟลเดอร์ใหม่'):null,
-    ...(cur&&cur!=='*'&&ed?[h('span',null,h('button',{class:'btn small',onclick:()=>dfRename(k,cur)},'เปลี่ยนชื่อ'),' ',h('button',{class:'btn small danger',onclick:()=>dfDelete(k,cur)},'ลบโฟลเดอร์'))]:[]));
+  return h('div',{class:'dfbar'},h('span',{class:'dfl'},'📁 โฟลเดอร์:'),chip('*','ทั้งหมด'),chip('','ไม่มี'),fl.length?h('span',{class:'dfsep'}):null,...fl.map(f=>chip(f,f)),
+    ed?h('button',{class:'btn small',onclick:()=>dfAdd(k)},'+ เพิ่ม'):null,
+    ...(cur&&cur!=='*'&&ed?[h('span',{class:'dfsep'}),h('span',null,h('button',{class:'btn small',onclick:()=>dfRename(k,cur)},'เปลี่ยนชื่อ'),' ',h('button',{class:'btn small danger',onclick:()=>dfDelete(k,cur)},'ลบโฟลเดอร์'))]:[]));
 }
 function dfSel(k,doc){
   if(!canEdit(k)) return h('span',{class:'hint'},doc.folder?'📁 '+doc.folder:'');
-  return h('select',{style:'width:auto;max-width:150px;font-size:12px;padding:2px 4px','aria-label':'ย้ายไปโฟลเดอร์',onclick:e=>e.stopPropagation(),onchange:async e=>{ await put(k,doc.id,{...doc,folder:e.target.value}); }},h('option',{value:''},'— ไม่มีโฟลเดอร์'),...dfList(k).map(f=>h('option',{value:f,selected:(doc.folder||'')===f},'📁 '+f)));
+  return h('select',{class:'dfsel','aria-label':'ย้ายไปโฟลเดอร์',onclick:e=>e.stopPropagation(),onchange:async e=>{ await put(k,doc.id,{...doc,folder:e.target.value}); }},h('option',{value:''},'— ไม่มีโฟลเดอร์'),...dfList(k).map(f=>h('option',{value:f,selected:(doc.folder||'')===f},'📁 '+f)));
 }
 /* ---------- ลายเซ็น + ส่งต่อ LINE (กดเอง) ---------- */
 const SIG_ROLES={withdrawals:[['req','ผู้ขอเบิก'],['ord','ผู้สั่งเบิก'],['appr','ผู้อนุมัติ'],['recv','ผู้รับของ'],['pay','ผู้จ่ายของ'],['rec','ผู้บันทึก']],po:[['req','ผู้ขอซื้อ'],['resp','ผู้รับผิดชอบ'],['chk','ผู้ตรวจสอบ / ผู้ตรวจ'],['buy','ผู้จัดซื้อ / เจ้าหน้าที่จัดซื้อ'],['stk','เจ้าหน้าที่สต็อก'],['appr','ผู้อนุมัติ']]};
