@@ -363,6 +363,8 @@ button.dfpill:disabled{cursor:default}
 .dfbar .dfbulk{flex-basis:100%;display:none;gap:8px;align-items:center;padding-top:6px;border-top:1px dashed var(--line)}
 .dfopt{text-align:left}
 select.dfmenu{width:auto;max-width:min(320px,70vw);min-height:30px;padding:3px 8px;font-size:14px;font-weight:600;border-radius:8px}
+.pkbar .btn.small{min-height:26px;padding:1px 10px;font-size:13px;border-radius:99px}
+.pkbar>div{padding-top:4px!important;padding-bottom:4px!important}
 select.dfsel{width:auto;max-width:150px;min-height:28px;padding:2px 6px;font-size:13px;border-radius:8px}
 </style>
 </head>
@@ -2035,8 +2037,8 @@ function itemPicker(onPick, label='เพิ่มจากรายการว
     const r=inp.getBoundingClientRect(), vv=window.visualViewport, vh=vv?vv.offsetTop+vv.height:window.innerHeight, vw=window.innerWidth;
     const below=vh-r.bottom-10, above=r.top-10;
     const useBelow=below>=260||below>=above;
-    const maxH=Math.max(150,Math.min(520,useBelow?below:above));
-    const w=Math.min(Math.max(r.width,vw<700?0:520),vw-16);
+    const maxH=Math.max(150,Math.min(Math.round(window.innerHeight*0.82),useBelow?below:above));
+    const w=Math.min(Math.max(r.width,vw<700?0:760),vw-16);
     const left=Math.max(8,Math.min(r.left,vw-w-8));
     list.style.maxHeight=maxH+'px'; list.style.width=w+'px'; list.style.left=left+'px';
     if(useBelow){ list.style.top=(r.bottom+2)+'px'; list.style.bottom='auto'; } else { list.style.bottom=(window.innerHeight-r.top+2)+'px'; list.style.top='auto'; }
@@ -2067,11 +2069,12 @@ function itemPicker(onPick, label='เพิ่มจากรายการว
       const sel=h('div',{style:'display:flex;gap:6px;padding:6px 8px'},
         h('select',{'aria-label':'กลุ่มหมวด',style:'flex:1;min-width:0',onmousedown:e=>e.stopPropagation(),onchange:e=>{ gf=e.target.value; sc=''; show(); }},h('option',{value:''},'ทุกกลุ่ม'),...CAT_GROUPS.map(g=>h('option',{value:g,selected:gf===g},(CAT_ICON[g]||'')+g))),
         h('select',{'aria-label':'หมวดย่อย',style:'flex:1;min-width:0',disabled:!gf,onchange:e=>{ sc=e.target.value; show(); }},h('option',{value:''},gf?'ทุกหมวดย่อย':'หมวดย่อย'),...subs.map(c=>h('option',{value:c,selected:sc===c},c.split(' › ')[1]))));
-      list.prepend(h('div',{style:'position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:1'},...(nw?[sel]:[row(gb),gf&&sb.length?h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 10px 8px 26px;border-top:1px dashed var(--line)'},h('span',{class:'hint'},(CAT_ICON[gf]||'')+gf+' ›'),sb0,...sb):null].filter(Boolean)))); }
+      list.prepend(h('div',{class:'pkbar',style:'position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:1'},...(nw?[sel]:[row(gb),gf&&sb.length?h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 10px 8px 26px;border-top:1px dashed var(--line)'},h('span',{class:'hint'},(CAT_ICON[gf]||'')+gf+' ›'),sb0,...sb):null].filter(Boolean)))); }
     if(!open){ open=true; document.body.append(list); document.addEventListener('pointerdown',outside,true); window.addEventListener('resize',onMove); document.addEventListener('scroll',onMove,true); if(window.visualViewport) window.visualViewport.addEventListener('resize',onMove); }
     place(); list.scrollTop=0;
   }
-  let _pt=null; inp.addEventListener('input',()=>{ clearTimeout(_pt); _pt=setTimeout(show,150); }); inp.addEventListener('focus',()=>{ show(); if(window.innerWidth<700) setTimeout(()=>{ try{ inp.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ if(open) place(); },350); },250); }); inp.addEventListener('click',show);
+  let _pt=null; inp.addEventListener('input',()=>{ clearTimeout(_pt); _pt=setTimeout(show,150); }); const lift=()=>{ if(window.innerWidth>=700){ try{ inp.scrollIntoView({block:'start'}); }catch(e){} setTimeout(()=>{ if(open) place(); },60); } };
+  inp.addEventListener('focus',()=>{ show(); lift(); if(window.innerWidth<700) setTimeout(()=>{ try{ inp.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ if(open) place(); },350); },250); }); inp.addEventListener('click',show);
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&cur.length&&open){ e.preventDefault(); pick(cur[0]); } if(e.key==='Escape') hide(); });
   inp.addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement&&list.contains(document.activeElement)) return; hide(); },150));
   box.append(inp); return box;
