@@ -3271,7 +3271,10 @@ function jaBanner(el){
 }
 
 /* ---------- JA : มอบหมายงาน ---------- */
-let jaF='open', jaQ='';
+let jaF='open', jaQ='', jaT='';
+const JA_TYPES=[['maint','🛠','งานซ่อมบำรุง','#d97706','แจ้งอาการ/จุดที่ต้องซ่อม และบันทึกอะไหล่ที่ใช้'],['panel','🔌','งานต่อตู้ / ติดตั้งเครื่องจักร','#2563eb','แนบแบบไฟฟ้า/เครื่องจักร แล้วแตกงานเป็นขั้นตอนให้ติ๊กทีละข้อ'],['wd','📦','งานเบิกของ','#7c3aed','ระบุรายการวัสดุที่ต้องเบิก แล้วกด "เบิกของ" เพื่อสร้างใบเบิก'],['stock','📊','งานอัพเดทสต๊อค','#059669','ระบุคลัง/รายการที่ต้องอัพเดท แล้วบันทึกผลที่ทำในบันทึกความคืบหน้า']];
+const jaType=a=>JA_TYPES.find(t=>t[0]===(a&&a.type))||null;
+const jaTypePill=(a,small)=>{ const t=jaType(a); return t?h('span',{style:'display:inline-block;padding:1px 9px;border-radius:99px;font-size:'+(small?12:13)+'px;font-weight:600;white-space:nowrap;background:'+t[3]+'1f;color:'+t[3]+';border:1px solid '+t[3]+'55'},t[1]+' '+t[2]):null; };
 const jaRemain=l=>Math.max(0,+(num(l.qty)-num(l.wdQty)).toFixed(4));
 const jaFull=a=>(a.lines||[]).length>0&&(a.lines||[]).every(l=>jaRemain(l)<=0);
 function jaLate(a){ return a.status!=='done'&&a.end&&a.end<today(); }
@@ -3312,16 +3315,17 @@ function vJa(){
   const bar=h('div',{class:'bar'},
     h('div',{class:'grow'},h('input',{type:'search',placeholder:'ค้นหา เลขที่ / ชื่องาน / ลูกค้า','aria-label':'ค้นหา',value:jaQ,oninput:e=>{jaQ=e.target.value;draw();}})),
     ...[['open','กำลังดำเนินการ ('+nOpen+')'],['mine','งานของฉัน ('+vja().filter(a=>a.status!=='done'&&jaMine(a)).length+')'],['done','แล้วเสร็จ ('+nDone+')'],['all','ทั้งหมด']].map(([k,t])=>h('button',{class:'btn'+(jaF===k?' primary':''),onclick:()=>{jaF=k;render();}},t)),
+    h('select',{style:'width:auto','aria-label':'กรองประเภทงาน',onchange:e=>{ jaT=e.target.value; draw(); }},h('option',{value:''},'ทุกประเภทงาน'),...JA_TYPES.map(t=>h('option',{value:t[0],selected:jaT===t[0]},t[1]+' '+t[2]))),
     canEdit('ja')?h('button',{class:'btn primary',onclick:()=>jaModal(jaBlank())},'มอบหมายงานใหม่'):null,exportBtns(tJaList));
   el.append(bar,wrap);
   function draw(){
     const q=jaQ.trim().toLowerCase();
-    const list=vja().filter(a=>(jaF==='all'||(jaF==='mine'?(a.status!=='done'&&jaMine(a)):(jaF==='done')===(a.status==='done')))&&(!q||[a.no,a.title,a.customer].join(' ').toLowerCase().includes(q)))
+    const list=vja().filter(a=>(!jaT||a.type===jaT)&&(jaF==='all'||(jaF==='mine'?(a.status!=='done'&&jaMine(a)):(jaF==='done')===(a.status==='done')))&&(!q||[a.no,a.title,a.customer].join(' ').toLowerCase().includes(q)))
       .sort((x,y)=>jaF==='done'?(y.doneAt||'').localeCompare(x.doneAt||''):((x.end||'9999').localeCompare(y.end||'9999')||(y.no||'').localeCompare(x.no||'')));
     if(!list.length){ wrap.replaceChildren(h('div',{class:'tablewrap'},h('div',{class:'empty'},vja().length?'ไม่พบรายการ':'ยังไม่มีมอบหมายงาน'))); return; }
     wrap.replaceChildren(h('div',{class:'tablewrap'},h('table',null,h('tr',null,h('th',null,'เลขที่'),h('th',null,'งาน'),h('th',null,'ลูกค้า'),h('th',null,'วันเริ่ม'),h('th',null,'วันจบ'),h('th',{style:'text-align:center'},'เสร็จแล้ว'),h('th',null,'การเบิก'),h('th',null,'สถานะ'),h('th',null,'')),
       list.map(a=>{ const tot=(a.lines||[]).length, got=(a.lines||[]).filter(l=>jaRemain(l)<=0).length; const last=(a.wds||[]).slice(-1)[0];
-        return h('tr',null,h('td',{class:'mono'},a.no),h('td',null,h('a',{href:'#',style:'font-weight:600',onclick:ev=>{ev.preventDefault();jaModal(a);}},a.title||'-'),(a.assignees||[]).length?h('div',{class:'hint'},'ผู้รับผิดชอบ: '+a.assignees.map(x=>x.name).join(', ')):null,jaBrief(a)),h('td',null,a.customer||'-'),h('td',null,thDate(a.start)),h('td',null,thDate(a.end),jaLate(a)?h('span',{class:'pill bad',style:'margin-left:6px'},'เลยกำหนด'):null),
+        return h('tr',null,h('td',{class:'mono'},a.no),h('td',null,h('a',{href:'#',style:'font-weight:600',onclick:ev=>{ev.preventDefault();jaModal(a);}},a.title||'-'),jaType(a)?h('div',{style:'margin-top:3px'},jaTypePill(a,true)):null,(a.assignees||[]).length?h('div',{class:'hint'},'ผู้รับผิดชอบ: '+a.assignees.map(x=>x.name).join(', ')):null,jaBrief(a)),h('td',null,a.customer||'-'),h('td',null,thDate(a.start)),h('td',null,thDate(a.end),jaLate(a)?h('span',{class:'pill bad',style:'margin-left:6px'},'เลยกำหนด'):null),
           h('td',{style:'text-align:center'},h('input',{type:'checkbox',checked:a.status==='done','aria-label':'ติ๊กเมื่องานเสร็จ',title:a.status==='done'?'เอาติ๊กออกเพื่อเปิดงานอีกครั้ง':'ติ๊กเมื่องานเสร็จ ย้ายไปแล้วเสร็จ',style:'width:20px;height:20px;cursor:pointer',onchange:e=>jaToggleDone(a,e.target.checked)})),
           h('td',null,h('span',{class:'pill '+(tot&&got===tot?'good':got?'warn':'mute')},got+'/'+tot+' รายการ'),last?h('div',{class:'hint'},'ล่าสุด '+last.no+' โดย '+(last.by||'-')):null),
           h('td',null,a.status==='done'?h('span',{class:'pill good'},'จบงาน'):h('span',{class:'pill warn'},'กำลังดำเนินการ'),a.status==='done'&&a.doneBy?h('div',{class:'hint'},'โดย '+a.doneBy+(a.doneAt?' '+thDate(a.doneAt.slice(0,10)):'')):null),
@@ -3382,7 +3386,7 @@ function vMonitor(){
   const sorted=[...open].sort((x,y)=>(x.end||'9999').localeCompare(y.end||'9999'));
   const row=a=>{ const mine=(a.tasks||[]).filter(t=>t.who&&me&&t.who.id===me); const show=all?(a.tasks||[]):(mine.length?mine:(a.tasks||[]));
     return h('tr',null,h('td',{class:'mono'},a.no),
-      h('td',null,h('a',{href:'#',style:'font-weight:600',onclick:ev=>{ev.preventDefault();jaModal(a);}},a.title||'-'),a.customer?h('div',{class:'hint'},a.customer):null,a.detail?h('div',{class:'hint',style:'white-space:pre-wrap;max-width:380px'},a.detail.length>120?a.detail.slice(0,120)+'…':a.detail):null,...show.map(t=>h('div',{style:'font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap'},taskCk(a,t),h('span',{style:t.done?'text-decoration:line-through;opacity:.7':''},t.text),t.who&&(all||!mine.length)?h('span',{class:'pill mute',style:'margin-left:6px'},'👤 '+t.who.name):null))),
+      h('td',null,h('a',{href:'#',style:'font-weight:600',onclick:ev=>{ev.preventDefault();jaModal(a);}},a.title||'-'),jaType(a)?h('div',{style:'margin-top:3px'},jaTypePill(a,true)):null,a.customer?h('div',{class:'hint'},a.customer):null,a.detail?h('div',{class:'hint',style:'white-space:pre-wrap;max-width:380px'},a.detail.length>120?a.detail.slice(0,120)+'…':a.detail):null,...show.map(t=>h('div',{style:'font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap'},taskCk(a,t),h('span',{style:t.done?'text-decoration:line-through;opacity:.7':''},t.text),t.who&&(all||!mine.length)?h('span',{class:'pill mute',style:'margin-left:6px'},'👤 '+t.who.name):null))),
       h('td',null,thDate(a.end)||'-'),h('td',null,jaDueBadge(a)),
       h('td',{style:'white-space:nowrap'},a.status!=='done'&&canEdit('withdrawals')&&!jaFull(a)&&jaMine(a)?h('button',{class:'btn small primary',onclick:()=>jaWithdraw(a)},'เบิกของ'):null,' ',rowExp(()=>tJa(a)),' ',h('button',{class:'btn small',onclick:()=>jaModal(a)},'เปิด')));
   };
@@ -3393,7 +3397,7 @@ function vMonitor(){
 }
 setInterval(()=>{ if(view==='monitor'&&ready&&!document.querySelector('#layer .modal')) render(); },60000);
 
-function jaBlank(){ return {id:uid(),_new:true,tasks:[],assignees:[],no:nextNo(S.settings.jPrefix||'JA',S.ja),title:'',customer:'',start:today(),end:'',status:'open',note:'',lines:[],wds:[]}; }
+function jaBlank(){ return {id:uid(),_new:true,tasks:[],assignees:[],no:nextNo(S.settings.jPrefix||'JA',S.ja),title:'',customer:'',start:today(),end:'',status:'open',type:'',note:'',lines:[],wds:[]}; }
 function jaDiff(o,n){
   const c=[], cut=(x,m=70)=>{ x=String(x==null?'':x).replace(/\s+/g,' ').trim(); return x.length>m?x.slice(0,m)+'…':x; };
   const fld=(k,lab,f)=>{ const a=(o[k]||''), b=(n[k]||''); if(a!==b) c.push(lab+': '+(a?cut(f?f(a):a):'(ว่าง)')+' → '+(b?cut(f?f(b):b):'(ว่าง)')); };
@@ -3427,7 +3431,6 @@ function jaModal(src){
       h('span',{class:'mono',style:'min-width:22px'},(i+1)+'.'),
       h('input',{type:'checkbox',checked:!!t.done,disabled:isNew||!(ed||canTickTask(src,t)),title:'ติ๊กเมื่อทำงานนี้เสร็จ',style:'width:20px;height:20px',onchange:e=>{ t.done=e.target.checked; if(!ed) jaTick(src,t,t.done); }}),
       ed?h('input',{value:t.text,placeholder:'ระบุงานที่ต้องทำ',style:'flex:1;min-width:180px',oninput:e=>t.text=e.target.value}):h('span',{style:'flex:1'},t.text),
-      ed?h('select',{style:'width:auto;min-width:140px','aria-label':'ผู้รับผิดชอบงานนี้',onchange:e=>{ const u=TEAM.find(x=>x.id===e.target.value); t.who=u?{id:u.id,name:u.name}:null; }},h('option',{value:''},'— ให้ใครทำ —'),...TEAM.map(u=>h('option',{value:u.id,selected:!!t.who&&t.who.id===u.id},u.name)),...(t.who&&!TEAM.some(u=>u.id===t.who.id)?[h('option',{value:t.who.id,selected:true},t.who.name)]:[])):(t.who?h('span',{class:'pill good'},'👤 '+t.who.name):null),
       ed?h('button',{class:'btn small danger',onclick:()=>{ d.tasks.splice(i,1); drawTasks(); }},'ลบ'):null)),
       ...(!d.tasks.length?[h('div',{class:'hint'},ed?'ยังไม่มีงาน — กด "+ เพิ่มงานที่ต้องทำ"':'ไม่มีรายการงาน')]:[]));
   }
@@ -3458,6 +3461,14 @@ function jaModal(src){
   }
   draw();
   const stSel=h('select',{disabled:!ed,'aria-label':'สถานะ',onchange:e=>d.status=e.target.value},h('option',{value:'open',selected:d.status!=='done'},'กำลังดำเนินการ'),h('option',{value:'done',selected:d.status==='done'},'จบงานแล้ว (ย้ายไปแล้วเสร็จ)'));
+  const typeBox=h('div',{style:'margin-bottom:12px'});
+  const drawType=()=>{ const cur=jaType(d);
+    typeBox.replaceChildren(h('div',{style:'font-size:13px;margin-bottom:6px'},h('b',null,'ประเภทงาน'),!cur&&ed?h('span',{style:'color:#d64545'},' * เลือก 1 ประเภท'):null),
+      h('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px'},...JA_TYPES.map(t=>{ const on=d.type===t[0];
+        return h('button',{type:'button',disabled:!ed,'aria-pressed':on,style:'text-align:left;padding:10px 12px;border-radius:12px;cursor:'+(ed?'pointer':'default')+';border:2px solid '+(on?t[3]:'var(--line)')+';background:'+(on?t[3]+'1a':'var(--panel)')+';font-family:inherit;color:inherit',onclick:()=>{ d.type=t[0]; drawType(); }},
+          h('div',{style:'font-size:22px;line-height:1.1'},t[1]),h('div',{style:'font-weight:700;margin-top:2px;color:'+(on?t[3]:'inherit')},t[2]),on?h('div',{class:'hint',style:'margin-top:2px'},t[4]):null); })));
+  };
+  drawType();
   const stCard=()=>{
     const T=d.tasks||[], tDone=T.filter(t=>t.done).length, L=d.lines||[], got=L.filter(l=>jaRemain(l)<=0).length, done=d.status==='done', late=!done&&jaLate(d);
     const bar=(lbl,a,b,txt)=>{ const pc=b?Math.round(a*100/b):0; return h('div',{style:'min-width:190px;flex:1'},h('div',{style:'display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px'},h('span',null,lbl),h('b',null,txt||(a+' / '+b))),
@@ -3465,7 +3476,7 @@ function jaModal(src){
     let left=''; if(d.end&&!done){ const dd=Math.round((new Date(d.end+'T00:00:00')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00'))/864e5); left=dd<0?'เลยกำหนด '+(-dd)+' วัน':dd===0?'ครบกำหนดวันนี้':'เหลืออีก '+dd+' วัน'; }
     const nts=[...(d.notes||[])].sort((a,b)=>(b.ts||0)-(a.ts||0)), ln=nts[0], lw=(d.wds||[]).slice(-1)[0], nph=(d.notes||[]).reduce((a,n)=>a+(n.files||[]).length,0);
     return h('div',{class:'card',style:'margin-bottom:12px;border-left:5px solid '+(done?'#2e9b5f':late?'#d64545':'#f0b400')},
-      h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px'},h('b',{style:'font-size:15px'},'สถานะงานปัจจุบัน'),
+      h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px'},h('b',{style:'font-size:15px'},'สถานะงานปัจจุบัน'),jaTypePill(d),
         h('span',{class:'pill '+(done?'good':'warn')},done?'✅ จบงานแล้ว':'🔧 กำลังดำเนินการ'),late?h('span',{class:'pill bad'},'เลยกำหนด'):null,left?h('span',{class:'hint'},left+(d.end?' (กำหนด '+thDate(d.end)+')':'')):null,
         done&&d.doneBy?h('span',{class:'hint'},'จบโดย '+d.doneBy+(d.doneAt?' '+thDate(d.doneAt.slice(0,10)):'')):null),
       h('div',{style:'display:flex;flex-wrap:wrap;gap:6px 24px'},bar('งานที่ต้องทำ',tDone,T.length,T.length?null:'ไม่มี'),bar('เบิกวัสดุครบ (รายการ)',got,L.length,L.length?null:'ไม่มี')),
@@ -3476,6 +3487,7 @@ function jaModal(src){
   };
   const body=h('div',null,
     isNew?null:stCard(),
+    typeBox,
     h('div',{class:'grid g4'},mk('no','เลขที่ JA'),mk('title','ชื่องาน / โครงการ'),mk('customer','ลูกค้า'),h('div',{class:'field'},h('label',null,'สถานะงาน'),stSel)),
     h('div',{class:'grid g4'},mk('start','วันเริ่มโครงการ','date'),mk('end','วันจบโครงการ','date')),
     h('div',{class:'field',style:'margin-top:6px'},h('label',null,'ผู้รับมอบหมายงาน (ระบบแจ้งเตือนให้ผู้ที่ถูกเลือก)'),asg),
@@ -3495,6 +3507,7 @@ function jaModal(src){
   if(!isNew&&d.status!=='done'&&canEdit('withdrawals')) foot.push(h('button',{class:'btn primary',onclick:()=>jaWithdraw(d)},'เบิกของ (สร้างใบเบิก)'));
   if(ed) foot.push(h('button',{class:'btn primary',onclick:async()=>{
     if(!d.title.trim()){ toast('ใส่ชื่องานก่อน'); return; }
+    if(!d.type&&isNew){ toast('เลือกประเภทงานก่อน'); return; }
     if(d.start&&d.end&&d.end<d.start){ toast('วันจบต้องไม่ก่อนวันเริ่ม'); return; }
     if(!d.lines.length&&!(d.detail||'').trim()&&!d.tasks.some(t=>(t.text||'').trim())&&d.status!=='done'){ toast('ระบุงานที่ต้องทำหรือรายการวัสดุอย่างน้อย 1 รายการ'); return; }
     if(isNew) d.no=await freshNo(S.settings.jPrefix||'JA',S.ja,d.no);
