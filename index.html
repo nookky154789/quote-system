@@ -3458,7 +3458,24 @@ function jaModal(src){
   }
   draw();
   const stSel=h('select',{disabled:!ed,'aria-label':'สถานะ',onchange:e=>d.status=e.target.value},h('option',{value:'open',selected:d.status!=='done'},'กำลังดำเนินการ'),h('option',{value:'done',selected:d.status==='done'},'จบงานแล้ว (ย้ายไปแล้วเสร็จ)'));
+  const stCard=()=>{
+    const T=d.tasks||[], tDone=T.filter(t=>t.done).length, L=d.lines||[], got=L.filter(l=>jaRemain(l)<=0).length, done=d.status==='done', late=!done&&jaLate(d);
+    const bar=(lbl,a,b,txt)=>{ const pc=b?Math.round(a*100/b):0; return h('div',{style:'min-width:190px;flex:1'},h('div',{style:'display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px'},h('span',null,lbl),h('b',null,txt||(a+' / '+b))),
+      h('div',{style:'height:8px;border-radius:99px;background:var(--line);overflow:hidden'},h('div',{style:'height:100%;width:'+pc+'%;background:'+(pc>=100?'#2e9b5f':'#f0b400')+';border-radius:99px'}))); };
+    let left=''; if(d.end&&!done){ const dd=Math.round((new Date(d.end+'T00:00:00')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00'))/864e5); left=dd<0?'เลยกำหนด '+(-dd)+' วัน':dd===0?'ครบกำหนดวันนี้':'เหลืออีก '+dd+' วัน'; }
+    const nts=[...(d.notes||[])].sort((a,b)=>(b.ts||0)-(a.ts||0)), ln=nts[0], lw=(d.wds||[]).slice(-1)[0], nph=(d.notes||[]).reduce((a,n)=>a+(n.files||[]).length,0);
+    return h('div',{class:'card',style:'margin-bottom:12px;border-left:5px solid '+(done?'#2e9b5f':late?'#d64545':'#f0b400')},
+      h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px'},h('b',{style:'font-size:15px'},'สถานะงานปัจจุบัน'),
+        h('span',{class:'pill '+(done?'good':'warn')},done?'✅ จบงานแล้ว':'🔧 กำลังดำเนินการ'),late?h('span',{class:'pill bad'},'เลยกำหนด'):null,left?h('span',{class:'hint'},left+(d.end?' (กำหนด '+thDate(d.end)+')':'')):null,
+        done&&d.doneBy?h('span',{class:'hint'},'จบโดย '+d.doneBy+(d.doneAt?' '+thDate(d.doneAt.slice(0,10)):'')):null),
+      h('div',{style:'display:flex;flex-wrap:wrap;gap:6px 24px'},bar('งานที่ต้องทำ',tDone,T.length,T.length?null:'ไม่มี'),bar('เบิกวัสดุครบ (รายการ)',got,L.length,L.length?null:'ไม่มี')),
+      h('div',{class:'hint',style:'margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 18px'},
+        (d.assignees||[]).length?h('span',null,'👷 '+d.assignees.map(x=>x.name).join(', ')):h('span',null,'👷 ยังไม่ระบุผู้รับผิดชอบ'),
+        lw?h('span',null,'📦 เบิกล่าสุด '+lw.no+' โดย '+(lw.by||'-')):h('span',null,'📦 ยังไม่เคยเบิก'),
+        ln?h('span',null,'📝 อัปเดตล่าสุด '+logTs(ln.ts)+' โดย '+(ln.by||'-')+(nph?' · รูป '+nph:'')):h('span',null,'📝 ยังไม่มีบันทึกความคืบหน้า')));
+  };
   const body=h('div',null,
+    isNew?null:stCard(),
     h('div',{class:'grid g4'},mk('no','เลขที่ JA'),mk('title','ชื่องาน / โครงการ'),mk('customer','ลูกค้า'),h('div',{class:'field'},h('label',null,'สถานะงาน'),stSel)),
     h('div',{class:'grid g4'},mk('start','วันเริ่มโครงการ','date'),mk('end','วันจบโครงการ','date')),
     h('div',{class:'field',style:'margin-top:6px'},h('label',null,'ผู้รับมอบหมายงาน (ระบบแจ้งเตือนให้ผู้ที่ถูกเลือก)'),asg),
@@ -4471,14 +4488,16 @@ async function labelPrint(items){
 
 /* ---------- JA: บันทึกความคืบหน้า + รูปถ่าย ---------- */
 async function imgBlob(file,max=1280){ const bm=await createImageBitmap(file); const r=Math.min(1,max/Math.max(bm.width,bm.height)); const cv=document.createElement('canvas'); cv.width=Math.round(bm.width*r); cv.height=Math.round(bm.height*r); cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height); return await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.75)); }
+const JA_IMG=new Map();
+function jaLightbox(src){ if(!src||src.startsWith('http')&&!src.startsWith('data:')&&!src.startsWith('blob:')) return; const bg=h('div',{style:'position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:12px',onclick:()=>bg.remove()},h('img',{src,style:'max-width:100%;max-height:100%;border-radius:8px;object-fit:contain'}),h('button',{class:'btn small',style:'position:absolute;top:12px;right:12px'},'ปิด ✕')); document.addEventListener('keydown',function f(e){ if(e.key==='Escape'){ bg.remove(); document.removeEventListener('keydown',f,true); } },true); document.body.append(bg); }
 function jaNotesCard(d){
   const box=h('div');
   const prog=h('div',{class:'hint'});
   const T=d.tasks||[]; prog.textContent=T.length?'ความคืบหน้างาน: '+T.filter(t=>t.done).length+' / '+T.length+' งาน':'';
-  const photo=async(path,img)=>{ try{ const {data}=await SB.storage.from('ja-files').createSignedUrl(path,3600); if(data&&data.signedUrl) img.src=data.signedUrl; }catch(e){} };
+  const photo=async(path,img)=>{ try{ if(JA_IMG.has(path)){ img.src=JA_IMG.get(path); return; } const {data,error}=await SB.storage.from('ja-files').download(path); if(error) throw error; const u=await blobUrl(data); JA_IMG.set(path,u); img.src=u; }catch(e){ img.alt='โหลดรูปไม่สำเร็จ'; } };
   function draw(){ const ns=[...(d.notes||[])].sort((a,b)=>(b.ts||0)-(a.ts||0));
     box.replaceChildren(...(ns.length?ns.map(n=>h('div',{style:'border-top:1px solid var(--line);padding:8px 0'},h('div',{class:'hint'},logTs(n.ts)+' · '+(n.by||'')+(n.via==='line'?' · ส่งผ่าน LINE':'')),n.text?h('div',{style:'white-space:pre-wrap'},n.text):null,
-      (n.files||[]).length?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px'},...(n.files||[]).map(p=>{ const im=h('img',{alt:'รูปหน้างาน',style:'height:90px;border-radius:6px;cursor:zoom-in;background:var(--bg);min-width:60px',onclick:()=>{ if(im.src) window.open(im.src,'_blank'); }}); photo(p,im); return im; })):null)):[h('div',{class:'hint'},'ยังไม่มีบันทึก')])); }
+      (n.files||[]).length?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px'},...(n.files||[]).map(p=>{ const im=h('img',{alt:'รูปหน้างาน',style:'height:90px;border-radius:6px;cursor:zoom-in;background:var(--bg);min-width:60px',onclick:()=>jaLightbox(im.src)}); photo(p,im); return im; })):null)):[h('div',{class:'hint'},'ยังไม่มีบันทึก')])); }
   const ta=h('textarea',{placeholder:'บันทึกความคืบหน้า / ปัญหาหน้างาน',style:'min-height:56px','aria-label':'บันทึกความคืบหน้า'}); const fi=h('input',{type:'file',accept:'image/*',multiple:true,'aria-label':'แนบรูป'});
   const btn=h('button',{class:'btn primary',onclick:async()=>{
     const text=ta.value.trim(), files=[...fi.files]; if(!text&&!files.length){ toast('พิมพ์บันทึกหรือแนบรูปก่อน'); return; }
