@@ -2622,10 +2622,11 @@ const eStatus={draft:['ร่าง','mute'],quoted:['ออกใบเสน�
 function vEstimates(){
   const el=h('div',null,h('h1',null,'ประมาณราคา'),h('p',{class:'sub'},'เลือกวัสดุจากฐานข้อมูล ใส่ค่าแรง ค่าดำเนินการ และกำไร แล้วได้ราคาขาย'));
   el.append(h('div',{class:'bar'},canEdit('estimates')?h('button',{class:'btn primary',onclick:()=>estimateModal()},'สร้างใบประมาณราคา'):null,exportBtns(tEstList)));
-  const list=[...S.estimates].sort((a,b)=>(b.no||'').localeCompare(a.no||''));
-  if(!list.length){ el.append(h('div',{class:'tablewrap'},h('div',{class:'empty'},'ยังไม่มีใบประมาณราคา'))); return el; }
-  el.append(h('div',{class:'tablewrap'},h('table',null,h('tr',null,h('th',null,'เลขที่'),h('th',null,'งาน'),h('th',null,'ลูกค้า'),h('th',{class:'num'},'ต้นทุนรวม'),h('th',{class:'num'},'ราคาขาย'),h('th',{class:'num'},'กำไร %'),h('th',null,'สถานะ'),h('th',null,'')),
-    list.map(e=>{const c=estCalc(e); const st=eStatus[e.status||'draft']; return h('tr',null,h('td',{class:'mono'},e.no),h('td',null,e.project||'-'),h('td',null,e.customer||'-'),h('td',{class:'num'},n2(c.cost)),h('td',{class:'num'},n2(c.price)),h('td',{class:'num'},n2(e.marginPct)),h('td',null,h('span',{class:'pill '+st[1]},st[0])),h('td',{style:'white-space:nowrap'},rowExp(()=>tEst(e)),' ',h('button',{class:'btn small',onclick:()=>estimateModal(e)},'เปิด')));}))));
+  el.append(dfBar('estimates'));
+  const list=dfFilter('estimates',[...S.estimates]).sort((a,b)=>(b.no||'').localeCompare(a.no||''));
+  if(!list.length){ el.append(h('div',{class:'tablewrap'},h('div',{class:'empty'},S.estimates.length?'ไม่มีใบประมาณราคาในโฟลเดอร์นี้':'ยังไม่มีใบประมาณราคา'))); return el; }
+  el.append(h('div',{class:'tablewrap'},h('table',null,h('tr',null,h('th',null,'เลขที่'),h('th',null,'งาน'),h('th',null,'ลูกค้า'),h('th',{class:'num'},'ต้นทุนรวม'),h('th',{class:'num'},'ราคาขาย'),h('th',{class:'num'},'กำไร %'),h('th',null,'สถานะ'),h('th',null,'โฟลเดอร์'),h('th',null,'')),
+    list.map(e=>{const c=estCalc(e); const st=eStatus[e.status||'draft']; return h('tr',null,h('td',{class:'mono'},e.no),h('td',null,e.project||'-'),h('td',null,e.customer||'-'),h('td',{class:'num'},n2(c.cost)),h('td',{class:'num'},n2(c.price)),h('td',{class:'num'},n2(e.marginPct)),h('td',null,h('span',{class:'pill '+st[1]},st[0])),h('td',null,dfSel('estimates',e)),h('td',{style:'white-space:nowrap'},rowExp(()=>tEst(e)),' ',h('button',{class:'btn small',onclick:()=>estimateModal(e)},'เปิด')));}))));
   return el;
 }
 function estimateModal(src){
@@ -2772,8 +2773,8 @@ const convBtn=(from,getDoc)=>h('button',{class:'btn',title:'แปลงเป�
 /* ---------- Quotes ---------- */
 const qStatus={draft:['ร่าง','mute'],sent:['ส่งแล้ว','warn'],won:['ได้งาน','good'],lost:['ไม่ได้งาน','bad']};
 /* ====== โฟลเดอร์ของใบเสนอราคา / ใบสั่งซื้อ / ใบเบิกของ ====== */
-const DF_KIND={quotes:'ใบเสนอราคา',po:'ใบสั่งซื้อ',withdrawals:'ใบเบิกของ',svc:'Service Report'};
-const DFCUR={quotes:'*',po:'*',withdrawals:'*',svc:'*'};
+const DF_KIND={estimates:'ใบประมาณราคา',quotes:'ใบเสนอราคา',po:'ใบสั่งซื้อ',withdrawals:'ใบเบิกของ',svc:'Service Report'};
+const DFCUR={estimates:'*',quotes:'*',po:'*',withdrawals:'*',svc:'*'};
 const dfStored=k=>{ const r=S.dfold.find(x=>x.id===k); return (r&&r.list)||[]; };
 const dfList=k=>[...new Set([...dfStored(k),...S[k].map(x=>x.folder||'').filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'th',{numeric:true}));
 const dfFilter=(k,L)=>DFCUR[k]==='*'?L:L.filter(x=>(x.folder||'')===DFCUR[k]);
