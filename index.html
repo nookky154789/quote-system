@@ -3284,7 +3284,9 @@ async function jaApplyWd(jaId,rec,wid,sign){
   (rec.lines||[]).forEach(w=>{ const l=lines.find(x=>x.k===w.jk); if(l) l.wdQty=Math.max(0,+(num(l.wdQty)+sign*num(w.qty)).toFixed(4)); });
   let wds=(a.wds||[]).filter(x=>x.id!==wid);
   if(sign>0) wds.push({id:wid,no:rec.no,date:rec.date,by:rec.requester,ts:Date.now()});
-  await put('ja',a.id,{...strip(a),lines,wds});
+  const nr={...strip(a),lines,wds};
+  if(sign>0&&a.type==='wd'&&a.wdId===wid&&a.status!=='done'){ nr.status='done'; nr.doneAt=new Date().toISOString(); nr.doneBy=(CU&&(CU.name||CU.username))||''; }
+  await put('ja',a.id,nr);
 }
 async function jaToggleDone(a,on){
   if(!(canEdit('ja')||canEdit('withdrawals'))){ toast('คุณไม่มีสิทธิ์แก้ไขงานนี้'); render(); return; }
@@ -3461,12 +3463,13 @@ function jaModal(src){
   }
   draw();
   const stSel=h('select',{disabled:!ed,'aria-label':'สถานะ',onchange:e=>d.status=e.target.value},h('option',{value:'open',selected:d.status!=='done'},'กำลังดำเนินการ'),h('option',{value:'done',selected:d.status==='done'},'จบงานแล้ว (ย้ายไปแล้วเสร็จ)'));
-  const typeBox=h('div',{style:'margin-bottom:12px'});
+  let heavyEl=null; const typeBox=h('div',{style:'margin-bottom:12px'});
   const drawType=()=>{ const cur=jaType(d);
     typeBox.replaceChildren(h('div',{style:'font-size:13px;margin-bottom:6px'},h('b',null,'ประเภทงาน'),!cur&&ed?h('span',{style:'color:#d64545'},' * เลือก 1 ประเภท'):null),
       h('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px'},...JA_TYPES.map(t=>{ const on=d.type===t[0];
         return h('button',{type:'button',disabled:!ed,'aria-pressed':on,style:'text-align:left;padding:10px 12px;border-radius:12px;cursor:'+(ed?'pointer':'default')+';border:2px solid '+(on?t[3]:'var(--line)')+';background:'+(on?t[3]+'1a':'var(--panel)')+';font-family:inherit;color:inherit',onclick:()=>{ d.type=t[0]; drawType(); }},
           h('div',{style:'font-size:22px;line-height:1.1'},t[1]),h('div',{style:'font-weight:700;margin-top:2px;color:'+(on?t[3]:'inherit')},t[2]),on?h('div',{class:'hint',style:'margin-top:2px'},t[4]):null); })));
+    if(heavyEl) heavyEl.style.display=(d.type==='stock'||d.type==='wd')?'none':'';
   };
   drawType();
   const stCard=()=>{
@@ -3485,6 +3488,23 @@ function jaModal(src){
         lw?h('span',null,'📦 เบิกล่าสุด '+lw.no+' โดย '+(lw.by||'-')):h('span',null,'📦 ยังไม่เคยเบิก'),
         ln?h('span',null,'📝 อัปเดตล่าสุด '+logTs(ln.ts)+' โดย '+(ln.by||'-')+(nph?' · รูป '+nph:'')):h('span',null,'📝 ยังไม่มีบันทึกความคืบหน้า')));
   };
+  const heavy=h('div',null,
+    (ed||d.files.length)?jfBox:null,
+    pOn('ja','tasks')&&d.tasks.length?h('div',null,h('h2',{style:'margin-top:16px'},'รายการงานย่อย (เดิม)'),tk):null,
+    pOn('ja','mats')?h('div',null,h('h2',{style:'margin-top:16px'},'รายการวัสดุที่ต้องเบิก'),
+    h('div',{class:'tablewrap'},h('table',null,h('thead',null,h('tr',null,h('th',null,'รหัสสินค้า'),h('th',null,'รายการ'),h('th',{class:'num'},'คงเหลือสต็อก'),h('th',null,'จำนวน'),h('th',{class:'num'},'เบิกแล้ว'),h('th',null,''))),tb)),
+    ed?h('div',{class:'bar',style:'margin-top:8px'},h('div',{style:'min-width:260px'},itemPicker(it=>{ const f=d.lines.find(l=>l.itemId===it.id); if(f) f.qty=num(f.qty)+1; else d.lines.push({k:uid(),itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:1,cost:it.cost,wdQty:0}); draw(); },undefined,true)),
+      h('button',{class:'btn',onclick:async()=>{ const nm=await askName('ชื่อรายการที่ไม่อยู่ในฐานข้อมูล'); if(nm){ d.lines.push({k:uid(),itemId:'',free:true,code:'',name:nm,unit:'',qty:1,cost:0,wdQty:0}); draw(); } }},'+ รายการนอกฐานข้อมูล')):null):null,
+    (d.wds||[]).length&&pOn('ja','hist')?h('div',{style:'margin-top:12px'},h('h2',null,'ประวัติการเบิก'),...(d.wds||[]).map(w=>h('div',{class:'hint'},thDate(w.date)+' · '+w.no+' · เบิกโดย '+(w.by||'-')))):null);
+  heavyEl=heavy; heavy.style.display=(d.type==='stock'||d.type==='wd')?'none':'';
+  const wdLink=h('div');
+  const drawWdLink=()=>{ if(d.type!=='wd'||!d.wdId){ wdLink.replaceChildren(); return; } const w=S.withdrawals.find(x=>x.id===d.wdId), pend=w&&(w.status==='draft'||w.status==='requested');
+    wdLink.replaceChildren(h('div',{class:'card',style:'margin:10px 0;border-left:5px solid #7c3aed'},h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center'},h('b',null,'📦 ใบเบิกที่ต้องไปเบิก: '+(d.wdNo||(w&&w.no)||'-')),
+      !w?h('span',{class:'pill bad'},'ไม่พบใบเบิก (อาจถูกลบ)'):pend?h('span',{class:'pill warn'},'ยังไม่ได้เบิก'):h('span',{class:'pill good'},'เบิกแล้ว'),
+      w&&canEdit('withdrawals')&&pend&&d.status!=='done'?h('button',{type:'button',class:'btn small primary',onclick:()=>{ closeModal(); view='withdrawals'; render(); withdrawConfirm({...w,jaId:d.id,jaNo:d.no}); }},'เปิดใบเบิกเพื่อเบิกของ'):null,
+      w&&!pend?h('button',{type:'button',class:'btn small',onclick:()=>{ closeModal(); view='withdrawals'; render(); withdrawView(w); }},'ดูใบเบิก'):null),
+      h('div',{class:'hint',style:'margin-top:4px'},'ผู้รับผิดชอบกด "เปิดใบเบิกเพื่อเบิกของ" → ตรวจรายการ → ยืนยันเบิก งานนี้จะจบเองอัตโนมัติ'))); };
+  drawWdLink();
   const body=h('div',null,
     isNew?null:stCard(),
     typeBox,
@@ -3492,19 +3512,14 @@ function jaModal(src){
     h('div',{class:'grid g4'},mk('start','วันเริ่มโครงการ','date'),mk('end','วันจบโครงการ','date')),
     h('div',{class:'field',style:'margin-top:6px'},h('label',null,'ผู้รับมอบหมายงาน (ระบบแจ้งเตือนให้ผู้ที่ถูกเลือก)'),asg),
     h('div',{class:'field',style:'margin-top:10px'},h('label',{for:'ja_detail'},'รายละเอียดงาน / สิ่งที่ต้องทำ'),h('textarea',{id:'ja_detail',rows:4,disabled:!ed,placeholder:ed?'อธิบายรายละเอียดงานให้ผู้รับมอบหมายอ่าน':'',oninput:e=>d.detail=e.target.value},d.detail||'')),
-    (ed||d.files.length)?jfBox:null,
-    pOn('ja','tasks')&&d.tasks.length?h('div',null,h('h2',{style:'margin-top:16px'},'รายการงานย่อย (เดิม)'),tk):null,
-    pOn('ja','mats')?h('div',null,h('h2',{style:'margin-top:16px'},'รายการวัสดุที่ต้องเบิก'),
-    h('div',{class:'tablewrap'},h('table',null,h('thead',null,h('tr',null,h('th',null,'รหัสสินค้า'),h('th',null,'รายการ'),h('th',{class:'num'},'คงเหลือสต็อก'),h('th',null,'จำนวน'),h('th',{class:'num'},'เบิกแล้ว'),h('th',null,''))),tb)),
-    ed?h('div',{class:'bar',style:'margin-top:8px'},h('div',{style:'min-width:260px'},itemPicker(it=>{ const f=d.lines.find(l=>l.itemId===it.id); if(f) f.qty=num(f.qty)+1; else d.lines.push({k:uid(),itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:1,cost:it.cost,wdQty:0}); draw(); },undefined,true)),
-      h('button',{class:'btn',onclick:async()=>{ const nm=await askName('ชื่อรายการที่ไม่อยู่ในฐานข้อมูล'); if(nm){ d.lines.push({k:uid(),itemId:'',free:true,code:'',name:nm,unit:'',qty:1,cost:0,wdQty:0}); draw(); } }},'+ รายการนอกฐานข้อมูล')):null):null,
-    (d.wds||[]).length&&pOn('ja','hist')?h('div',{style:'margin-top:12px'},h('h2',null,'ประวัติการเบิก'),...(d.wds||[]).map(w=>h('div',{class:'hint'},thDate(w.date)+' · '+w.no+' · เบิกโดย '+(w.by||'-')))):null,
+    wdLink,
+    heavy,
     pOn('ja','note')?h('div',{class:'field',style:'margin-top:10px'},h('label',{for:'ja_note'},'Remark งานที่ได้รับมอบหมาย'),h('textarea',{id:'ja_note',disabled:!ed,oninput:e=>d.note=e.target.value},d.note||'')):null);
   const clean=()=>{ const r=strip(d); r.lines=d.lines.map(l=>({...l,qty:num(l.qty)})); d.tasks.forEach(t=>{ if(t.who&&!d.assignees.some(x=>x.id===t.who.id)) d.assignees.push({id:t.who.id,name:t.who.name,at:new Date().toISOString()}); }); r.detail=(d.detail||'').trim(); if(isNew){ r.createdById=(CU&&CU.id)||undefined; r.createdBy=(CU&&(CU.name||CU.username))||''; } r.files=d.files.map(f=>{ const o={id:f.id,kind:f.kind,name:f.name,size:f.size||0,date:f.date}; if(f.path) o.path=f.path; if(f.bucket) o.bucket=f.bucket; return o; }); r.assignees=d.assignees.map(x=>({id:x.id,name:x.name,at:x.at})); r.tasks=d.tasks.filter(t=>(t.text||'').trim()).map(t=>({k:t.k||uid(),text:t.text.trim(),done:!!t.done,who:t.who||null})); if(r.status==='done'&&src.status!=='done'){ r.doneAt=new Date().toISOString(); r.doneBy=(CU&&(CU.name||CU.username))||''; } if(r.status!=='done'){ delete r.doneAt; delete r.doneBy; } return r; };
   const foot=[h('button',{class:'btn',onclick:closeModal},'ปิด'),];
   if(!isNew) foot.unshift(h('button',{class:'btn',onclick:()=>{ closeModal(); jaPrint(d); }},'พิมพ์/ส่งออก'));
   if(ed&&!isNew) foot.unshift(h('button',{class:'btn danger',onclick:async()=>{ if(!await ask('ลบ JA นี้?')) return; if(await del('ja',d.id)) closeModal(); }},'ลบ'));
-  if(!isNew&&d.status!=='done'&&canEdit('withdrawals')) foot.push(h('button',{class:'btn primary',onclick:()=>jaWithdraw(d)},'เบิกของ (สร้างใบเบิก)'));
+  if(!isNew&&d.status!=='done'&&canEdit('withdrawals')&&d.type!=='wd'&&d.type!=='stock') foot.push(h('button',{class:'btn primary',onclick:()=>jaWithdraw(d)},'เบิกของ (สร้างใบเบิก)'));
   if(ed) foot.push(h('button',{class:'btn primary',onclick:async()=>{
     if(!d.title.trim()){ toast('ใส่ชื่องานก่อน'); return; }
     if(!d.type&&isNew){ toast('เลือกประเภทงานก่อน'); return; }
@@ -3532,9 +3547,16 @@ function vWithdrawals(){
   const list=dfFilter('withdrawals',[...vwd()]).sort((a,b)=>(b.no||'').localeCompare(a.no||''));
   if(!list.length){ el.append(h('div',{class:'tablewrap'},h('div',{class:'empty'},'ยังไม่มีใบเบิกของ'))); return el; }
   el.append(h('div',{class:'tablewrap'},h('table',null,h('tr',null,dfChkAll('withdrawals'),h('th',null,'เลขที่'),h('th',null,'วันที่'),h('th',null,'งาน / เครื่อง'),h('th',null,'ผู้เบิก'),h('th',{class:'num'},'รายการ'),h('th',null,'ไม่มีในสต็อก'),h('th',null,'โฟลเดอร์'),h('th',null,'')),
-    list.map(w=>h('tr',null,dfChk('withdrawals',w),h('td',{class:'mono'},w.no),h('td',null,thDate(w.date)),h('td',null,w.job||'-'),h('td',null,w.requester||'-'),h('td',{class:'num'},(w.lines||[]).length),h('td',null,(w.lines||[]).some(l=>l.nostock)?h('span',{class:'pill bad'},(w.lines||[]).filter(l=>l.nostock).length+' รายการ'):''),h('td',null,dfSel('withdrawals',w)),h('td',null,w.status==='requested'?h('span',{class:'pill warn',style:'margin-right:6px'},'รอยืนยัน (จาก LINE)'):(w.status==='draft'?h('span',{class:'pill',style:'margin-right:6px'},'แบบร่าง'):null),apprPill(w.appr),...apprBtns('wd','withdrawals',w,()=>render()),(w.status==='requested'||w.status==='draft')&&!w.appr&&canEdit('withdrawals')?h('button',{class:'btn small',style:'margin-right:6px',onclick:async()=>{ if(await apprRequest('wd','withdrawals',w)) render(); }},'ส่งขออนุมัติ'):null,(w.status==='requested'||w.status==='draft')&&canEdit('withdrawals')?h('button',{class:'btn small primary',style:'margin-right:6px',onclick:()=>withdrawConfirm(w)},w.status==='draft'?'✏️ แก้ไขร่าง / ยืนยันเบิก':'ยืนยันเบิก'):null,h('span',{style:'white-space:nowrap'},rowExp(()=>tWd(w)),' ',...sigBtns('withdrawals',w).flatMap(x=>x?[x,' ']:[]),h('button',{class:'btn small',onclick:()=>withdrawView(w)},'ดู'))))))));
+    list.map(w=>h('tr',null,dfChk('withdrawals',w),h('td',{class:'mono'},w.no),h('td',null,thDate(w.date)),h('td',null,w.job||'-'),h('td',null,w.requester||'-'),h('td',{class:'num'},(w.lines||[]).length),h('td',null,(w.lines||[]).some(l=>l.nostock)?h('span',{class:'pill bad'},(w.lines||[]).filter(l=>l.nostock).length+' รายการ'):''),h('td',null,dfSel('withdrawals',w)),h('td',null,w.status==='requested'?h('span',{class:'pill warn',style:'margin-right:6px'},'รอยืนยัน (จาก LINE)'):(w.status==='draft'?h('span',{class:'pill',style:'margin-right:6px'},'แบบร่าง'):null),(w.status==='draft'||w.status==='requested')?(wdJaOf(w)?h('button',{class:'btn small',style:'margin-right:6px',title:'เปิดงานที่มอบหมายไว้',onclick:()=>jaModal(wdJaOf(w))},'📋 มอบหมายแล้ว '+wdJaOf(w).no):(canEdit('ja')?h('button',{class:'btn small',style:'margin-right:6px',title:'สร้างเป็นงาน ให้ผู้รับผิดชอบไปเบิก',onclick:()=>wdToJa(w)},'📋 มอบหมายให้ไปเบิก'):null)):null,apprPill(w.appr),...apprBtns('wd','withdrawals',w,()=>render()),(w.status==='requested'||w.status==='draft')&&!w.appr&&canEdit('withdrawals')?h('button',{class:'btn small',style:'margin-right:6px',onclick:async()=>{ if(await apprRequest('wd','withdrawals',w)) render(); }},'ส่งขออนุมัติ'):null,(w.status==='requested'||w.status==='draft')&&canEdit('withdrawals')?h('button',{class:'btn small primary',style:'margin-right:6px',onclick:()=>withdrawConfirm(w)},w.status==='draft'?'✏️ แก้ไขร่าง / ยืนยันเบิก':'ยืนยันเบิก'):null,h('span',{style:'white-space:nowrap'},rowExp(()=>tWd(w)),' ',...sigBtns('withdrawals',w).flatMap(x=>x?[x,' ']:[]),h('button',{class:'btn small',onclick:()=>withdrawView(w)},'ดู'))))))));
   return el;
 }
+function wdToJa(w){
+  if(!canEdit('ja')){ toast('คุณไม่มีสิทธิ์สร้างงานมอบหมาย'); return; }
+  const L=(w.lines||[]).map(l=>'• '+(l.code?l.code+' ':'')+(l.name||'')+' × '+n0(l.qty)+(l.unit?' '+l.unit:'')).join('\n');
+  const j=jaBlank(); Object.assign(j,{type:'wd',title:'เบิกของ '+(w.no||'')+(w.job?' · '+w.job:''),wdId:w.id,wdNo:w.no,detail:'ไปเบิกของตามใบเบิก '+(w.no||'')+(w.job?'\nงาน: '+w.job:'')+'\nรายการ ('+(w.lines||[]).length+'):\n'+L});
+  view='ja'; render(); jaModal(j);
+}
+const wdJaOf=w=>S.ja.find(a=>a.wdId===w.id);
 function withdrawConfirm(w){
   const needAp=apprReq('wd')&&!(w.appr&&w.appr.st==='approved');
   if(needAp&&w.status!=='draft'){ toast('ใบเบิกนี้ต้องได้รับอนุมัติก่อนจึงจะยืนยันเบิกได้'); return; }
