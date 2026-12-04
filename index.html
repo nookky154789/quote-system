@@ -362,6 +362,7 @@ button.dfpill:disabled{cursor:default}
 .dfdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .dfbar .dfbulk{flex-basis:100%;display:none;gap:8px;align-items:center;padding-top:6px;border-top:1px dashed var(--line)}
 .dfopt{text-align:left}
+select.dfmenu{width:auto;max-width:min(320px,70vw);min-height:30px;padding:3px 8px;font-size:14px;font-weight:600;border-radius:8px}
 select.dfsel{width:auto;max-width:150px;min-height:28px;padding:2px 6px;font-size:13px;border-radius:8px}
 </style>
 </head>
@@ -2327,8 +2328,8 @@ function vBoms(){
 function drawBomFolders(){
   const w=$('#bomfolders'); if(!w) return; const fl=bomFolderList();
   const cnt=f=>f==='*'?S.boms.length:f===''?S.boms.filter(b=>!b.folder).length:S.boms.filter(b=>b.folder===f).length;
-  dfPrune('boms'); const chip=(f,t,dot)=>h('button',{class:'btn small'+(bomFolder===f?' primary':''),onclick:()=>{bomFolder=f;dfSelSet('boms').clear();drawBomFolders();renderBomRows();}},dot?dfDot(f):null,t+' ('+cnt(f)+')');
-  w.className='dfbar'; w.replaceChildren(h('span',{class:'dfl'},'📁 โฟลเดอร์:'),chip('*','ทั้งหมด'),chip('','ไม่มี'),fl.length?h('span',{class:'dfsep'}):null,...fl.map(f=>chip(f,f,true)),
+  dfPrune('boms');
+  w.className='dfbar'; w.replaceChildren(h('span',{class:'dfl'},'📁 โฟลเดอร์:'),dfMenu(bomFolder,fl,cnt,v=>{ bomFolder=v; dfSelSet('boms').clear(); drawBomFolders(); renderBomRows(); }),
     canEdit('boms')?h('button',{class:'btn small',onclick:bomFolderAdd},'+ เพิ่ม'):null,
     ...(bomFolder&&bomFolder!=='*'?[h('span',null,h('button',{class:'btn small',onclick:()=>bomFolderRename(bomFolder)},'เปลี่ยนชื่อ'),' ',h('button',{class:'btn small danger',onclick:()=>bomFolderDelete(bomFolder)},'ลบโฟลเดอร์'))]:[]),h('div',{id:'dfbulk-boms',class:'dfbulk'})); dfBulkDraw('boms');
 }
@@ -2799,12 +2800,17 @@ async function dfDelete(k,f){ if(!needEdit(k)) return; if(!await ask('ลบโ�
 function dfBar(k){
   const fl=dfList(k), cur=DFCUR[k], ed=canEdit(k);
   const cnt=f=>f==='*'?S[k].length:S[k].filter(x=>(x.folder||'')===f).length;
-  dfPrune(k); const chip=(f,t,dot)=>h('button',{class:'btn small'+(cur===f?' primary':''),onclick:()=>{ DFCUR[k]=f; dfSelSet(k).clear(); render(); }},dot?dfDot(f):null,t+' ('+cnt(f)+')');
-  const el=h('div',{class:'dfbar'},h('span',{class:'dfl'},'📁 โฟลเดอร์:'),chip('*','ทั้งหมด'),chip('','ไม่มี'),fl.length?h('span',{class:'dfsep'}):null,...fl.map(f=>chip(f,f,true)),
+  dfPrune(k);
+  const el=h('div',{class:'dfbar'},h('span',{class:'dfl'},'📁 โฟลเดอร์:'),dfMenu(cur,fl,cnt,v=>{ DFCUR[k]=v; dfSelSet(k).clear(); render(); }),
     ed?h('button',{class:'btn small',onclick:()=>dfAdd(k)},'+ เพิ่ม'):null,
     ...(cur&&cur!=='*'&&ed?[h('span',{class:'dfsep'}),h('span',null,h('button',{class:'btn small',onclick:()=>dfRename(k,cur)},'เปลี่ยนชื่อ'),' ',h('button',{class:'btn small danger',onclick:()=>dfDelete(k,cur)},'ลบโฟลเดอร์'))]:[]),
     h('div',{id:'dfbulk-'+k,class:'dfbulk'}));
   setTimeout(()=>dfBulkDraw(k),0); return el;
+}
+function dfMenu(cur,fl,cnt,onPick){
+  const o=(v,t)=>h('option',{value:v,selected:cur===v},t+' ('+cnt(v)+')');
+  const sel=h('select',{class:'dfmenu','aria-label':'เลือกโฟลเดอร์',onchange:e=>onPick(e.target.value)},o('*','ทั้งหมด'),o('','ไม่มีโฟลเดอร์'),...fl.map(f=>o(f,'📁 '+f)));
+  return h('span',{style:'display:inline-flex;align-items:center;gap:6px'},cur&&cur!=='*'?dfDot(cur):null,sel);
 }
 const DFSEL={}; const dfSelSet=k=>DFSEL[k]||(DFSEL[k]=new Set());
 const dfHue=f=>{ let x=0; for(const c of String(f)) x=(x*31+c.charCodeAt(0))%360; return x; };
