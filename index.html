@@ -2032,8 +2032,11 @@ function itemPicker(onPick, label='เพิ่มจากรายการว
   const box=h('div',{class:'picker',style:'position:relative'});
   /* รายการแสดงแบบ fixed ติดกับ body เพื่อไม่ถูกตารางหรือหน้าต่างตัดให้เห็นแค่แถวเดียว */
   const list=h('div',{style:'position:fixed;z-index:200;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.25)'});
-  let cur=[], open=false, inp=null, gf='', sc='';
+  let cur=[], open=false, inp=null, gf='', sc='', _pinF=false, _pt=null;
   function place(){
+    if(window.innerWidth>=700){ const vh=window.innerHeight, vw=window.innerWidth, w=Math.min(1000,vw-40), h0=Math.round(vh*0.9);
+      Object.assign(list.style,{top:Math.round((vh-h0)/2)+'px',bottom:'auto',left:Math.round((vw-w)/2)+'px',width:w+'px',height:h0+'px',maxHeight:h0+'px',boxShadow:'0 0 0 100vmax rgba(15,25,40,.45)',borderRadius:'14px'}); return; }
+    list.style.height=''; list.style.boxShadow='0 8px 24px rgba(0,0,0,.25)';
     const r=inp.getBoundingClientRect(), vv=window.visualViewport, vh=vv?vv.offsetTop+vv.height:window.innerHeight, vw=window.innerWidth;
     const below=vh-r.bottom-10, above=r.top-10;
     const useBelow=below>=260||below>=above;
@@ -2045,7 +2048,7 @@ function itemPicker(onPick, label='เพิ่มจากรายการว
   }
   const onMove=e=>{ if(open&&!(e&&e.target&&list.contains(e.target))) place(); };
   const outside=e=>{ if(!list.contains(e.target)&&e.target!==inp) hide(); };
-  function hide(){ open=false; list.remove(); document.removeEventListener('pointerdown',outside,true); window.removeEventListener('resize',onMove); document.removeEventListener('scroll',onMove,true); if(window.visualViewport) window.visualViewport.removeEventListener('resize',onMove); }
+  function hide(){ open=false; _pinF=false; list.remove(); document.removeEventListener('pointerdown',outside,true); window.removeEventListener('resize',onMove); document.removeEventListener('scroll',onMove,true); if(window.visualViewport) window.visualViewport.removeEventListener('resize',onMove); }
   inp=h('input',{type:'search','aria-label':label,placeholder:'+ '+label+' (พิมพ์ชื่อหรือรหัส)',autocomplete:'off'});
   function pick(it){ onPick(it); inp.value=''; hide(); }
   function show(){
@@ -2069,12 +2072,17 @@ function itemPicker(onPick, label='เพิ่มจากรายการว
       const sel=h('div',{style:'display:flex;gap:6px;padding:6px 8px'},
         h('select',{'aria-label':'กลุ่มหมวด',style:'flex:1;min-width:0',onmousedown:e=>e.stopPropagation(),onchange:e=>{ gf=e.target.value; sc=''; show(); }},h('option',{value:''},'ทุกกลุ่ม'),...CAT_GROUPS.map(g=>h('option',{value:g,selected:gf===g},(CAT_ICON[g]||'')+g))),
         h('select',{'aria-label':'หมวดย่อย',style:'flex:1;min-width:0',disabled:!gf,onchange:e=>{ sc=e.target.value; show(); }},h('option',{value:''},gf?'ทุกหมวดย่อย':'หมวดย่อย'),...subs.map(c=>h('option',{value:c,selected:sc===c},c.split(' › ')[1]))));
-      list.prepend(h('div',{class:'pkbar',style:'position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:1'},...(nw?[sel]:[row(gb),gf&&sb.length?h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 10px 8px 26px;border-top:1px dashed var(--line)'},h('span',{class:'hint'},(CAT_ICON[gf]||'')+gf+' ›'),sb0,...sb):null].filter(Boolean)))); }
+      const pin=h('input',{type:'search',placeholder:'ค้นหารหัส / ชื่อวัสดุ…',value:inp.value,'aria-label':'ค้นหาวัสดุ',style:'flex:1;min-width:0',
+        oninput:()=>{ inp.value=pin.value; clearTimeout(_pt); _pt=setTimeout(()=>{ _pinF=true; show(); },150); },
+        onfocus:()=>{ _pinF=true; }, onkeydown:e=>{ if(e.key==='Enter'&&cur.length){ e.preventDefault(); pick(cur[0]); } if(e.key==='Escape'){ e.stopPropagation(); hide(); } }});
+      const top=nw?null:h('div',{style:'display:flex;gap:8px;align-items:center;padding:8px 10px'},h('b',null,'เลือกวัสดุ'),pin,h('button',{type:'button',class:'btn small',onmousedown:e=>{ e.preventDefault(); hide(); }},'ปิด ✕'));
+      list.prepend(h('div',{class:'pkbar',style:'position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:1'},...(nw?[sel]:[top,row(gb),gf&&sb.length?h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 10px 8px 26px;border-top:1px dashed var(--line)'},h('span',{class:'hint'},(CAT_ICON[gf]||'')+gf+' ›'),sb0,...sb):null].filter(Boolean)))); }
     if(!open){ open=true; document.body.append(list); document.addEventListener('pointerdown',outside,true); window.addEventListener('resize',onMove); document.addEventListener('scroll',onMove,true); if(window.visualViewport) window.visualViewport.addEventListener('resize',onMove); }
     place(); list.scrollTop=0;
+    if(window.innerWidth>=700&&_pinF){ const pi=list.querySelector('input[type=search]'); if(pi){ pi.focus(); const n=pi.value.length; try{ pi.setSelectionRange(n,n); }catch(e){} } }
   }
-  let _pt=null; inp.addEventListener('input',()=>{ clearTimeout(_pt); _pt=setTimeout(show,150); }); const lift=()=>{ if(window.innerWidth>=700){ try{ inp.scrollIntoView({block:'start'}); }catch(e){} setTimeout(()=>{ if(open) place(); },60); } };
-  inp.addEventListener('focus',()=>{ show(); lift(); if(window.innerWidth<700) setTimeout(()=>{ try{ inp.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ if(open) place(); },350); },250); }); inp.addEventListener('click',show);
+  inp.addEventListener('input',()=>{ clearTimeout(_pt); _pt=setTimeout(show,150); }); const lift=()=>{};
+  inp.addEventListener('focus',()=>{ _pinF=window.innerWidth>=700; show(); lift(); if(window.innerWidth<700) setTimeout(()=>{ try{ inp.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ if(open) place(); },350); },250); }); inp.addEventListener('click',()=>{ _pinF=window.innerWidth>=700; show(); });
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&cur.length&&open){ e.preventDefault(); pick(cur[0]); } if(e.key==='Escape') hide(); });
   inp.addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement&&list.contains(document.activeElement)) return; hide(); },150));
   box.append(inp); return box;
