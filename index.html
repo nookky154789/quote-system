@@ -647,7 +647,7 @@ function lvl(mod){
   return {none:0,view:1,edit:2}[(CU.perms||{})[mod]||'none']||0;
 }
 const canEdit=m=>lvl(m)>=2, canView=m=>lvl(m)>=1, isAdmin=()=>!!CU&&CU.role==='admin';
-const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count'],svc:['svc'],dfold:['quotes','po','withdrawals','svc']};
+const COL_MOD={items:['items','withdrawals','po','count'],moves:['items','withdrawals','po','count'],estimates:['estimates'],quotes:['quotes'],withdrawals:['withdrawals'],ja:['ja','withdrawals'],jobs:['jobs'],boms:['boms'],po:['po'],counts:['count'],svc:['svc'],dfold:['estimates','quotes','po','withdrawals','svc']};
 function allowWrite(col){ if((COL_MOD[col]||[]).some(canEdit)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 function needEdit(mod){ if(canEdit(mod)) return true; toast('คุณไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ (ดูอย่างเดียว)'); return false; }
 const roleLabel=u=>({admin:'ผู้ดูแลระบบ',editor:'แก้ไขได้',viewer:'ดูอย่างเดียว',custom:'กำหนดเอง'}[u.role]||u.role);
