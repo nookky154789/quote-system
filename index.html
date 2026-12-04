@@ -1415,11 +1415,23 @@ function vItems(){
       ...[...catCnt].filter(([c])=>c&&catGroup(c)===g).sort((a,b)=>(catRank(a[0])-catRank(b[0]))||a[0].localeCompare(b[0],'th')).map(([c,n])=>h('option',{value:'c:'+c,selected:itemCat==='c:'+c},(g==='อื่นๆ'?c:c.split(' › ').pop())+' ('+n+')')))),
     catCnt.get('')?h('option',{value:'none',selected:itemCat==='none'},'ยังไม่จัดหมวด ('+catCnt.get('')+')'):null].filter(Boolean);
   const whCnt=new Map(); let whNone=0; S.items.forEach(i=>{ const w=whParse(i.stockWh); if(!w.length) whNone++; w.forEach(x=>{ if(x.q>0) whCnt.set(x.k,(whCnt.get(x.k)||0)+1); }); });
-  const whBar=h('div',{style:'flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center'});
-  const drawWhBar=()=>{ whBar.replaceChildren(h('span',{class:'hint'},'คลังสินค้า:'),
-    ...[...whCnt.keys()].sort().map(k=>h('button',{type:'button',class:'btn small'+(itemWh.has(k)?' primary':''),'aria-pressed':itemWh.has(k),onclick:()=>{ itemWh.has(k)?itemWh.delete(k):itemWh.add(k); drawWhBar(); renderItemRows(); }},(itemWh.has(k)?'☑ ':'☐ ')+whName(k)+' ('+whCnt.get(k)+')')),
-    whNone?h('button',{type:'button',class:'btn small'+(itemWh.has('-')?' primary':''),onclick:()=>{ itemWh.has('-')?itemWh.delete('-'):itemWh.add('-'); drawWhBar(); renderItemRows(); }},(itemWh.has('-')?'☑ ':'☐ ')+'ไม่ระบุคลัง ('+whNone+')'):null,
-    itemWh.size?h('button',{type:'button',class:'btn small',onclick:()=>{ itemWh.clear(); drawWhBar(); renderItemRows(); }},'ล้างตัวกรองคลัง'):null); };
+  const whBar=h('div',{style:'flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center'});
+  let whOpen=false;
+  const whKeys=[...[...whCnt.keys()].sort(),...(whNone?['-']:[])], whLbl=k=>k==='-'?'ไม่ระบุคลัง':whName(k), whN=k=>k==='-'?whNone:whCnt.get(k);
+  const whTog=k=>{ itemWh.has(k)?itemWh.delete(k):itemWh.add(k); drawWhBar(); renderItemRows(); };
+  const whClose=e=>{ if(!whBar.isConnected){ document.removeEventListener('mousedown',whClose); return; } if(whOpen&&!whBar.contains(e.target)){ whOpen=false; drawWhBar(); } };
+  document.addEventListener('mousedown',whClose);
+  const drawWhBar=()=>{
+    const n=itemWh.size, sum=n===0?'ทั้งหมด':(n===1?whLbl([...itemWh][0]):n+' คลัง');
+    const panel=whOpen?h('div',{style:'position:absolute;top:calc(100% + 4px);left:0;z-index:40;min-width:260px;max-width:min(380px,90vw);max-height:min(60vh,420px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px'},
+      ...whKeys.map(k=>h('label',{style:'display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;font-weight:400;margin:0'+(itemWh.has(k)?';background:var(--accent-soft)':'')},
+        h('input',{type:'checkbox',checked:itemWh.has(k),style:'width:auto;min-height:0;margin:0',onchange:()=>whTog(k)}),h('span',{style:'flex:1'},whLbl(k)),h('span',{class:'hint'},n0(whN(k)))))):null;
+    whBar.replaceChildren(h('span',{class:'hint'},'คลังสินค้า:'),
+      h('span',{style:'position:relative;display:inline-block'},
+        h('button',{type:'button',class:'btn small'+(n?' primary':''),'aria-expanded':whOpen,'aria-haspopup':'listbox',style:'min-height:30px;padding:3px 12px',onclick:()=>{ whOpen=!whOpen; drawWhBar(); }},'🏬 '+sum+' ▾'),panel),
+      ...[...itemWh].slice(0,6).map(k=>h('button',{type:'button',class:'btn small',title:'เอาออก',style:'min-height:26px;padding:1px 8px;border-radius:99px',onclick:()=>whTog(k)},whLbl(k)+' ✕')),
+      n>6?h('span',{class:'hint'},'+'+(n-6)):null,
+      n?h('button',{type:'button',class:'btn small',style:'min-height:26px;padding:1px 10px',onclick:()=>{ itemWh.clear(); drawWhBar(); renderItemRows(); }},'ล้าง'):null); };
   drawWhBar();
   el.append(h('div',{class:'bar'},h('div',{class:'grow'},q),
     h('select',{style:'width:auto','aria-label':'เรียงลำดับ',onchange:e=>{itemSort=e.target.value;renderItemRows();}},...ITEM_SORTS.map(([k,t])=>h('option',{value:k,selected:k===itemSort},'เรียง: '+t))),
