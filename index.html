@@ -1923,13 +1923,14 @@ function tWdList(){ return {name:'ใบเบิกของ '+nowStamp(),title
 const wdCode=l=>l.code||((S.items.find(i=>i.id===l.itemId)||{}).code)||'';
 /* ฟอร์มใบเบิก / ใบโอน สินค้า วัสดุอุปกรณ์ ตามแบบของบริษัท (A4: 1 ใบ/ครึ่งหน้า ใบละ 15 รายการ พิมพ์ซ้ำ 2 ฉบับ) */
 const WD_KEY={'ผู้ขอเบิก':'req','ผู้สั่งเบิก':'ord','ผู้อนุมัติ':'appr','ผู้รับของ':'recv','ผู้จ่ายของ':'pay','ผู้บันทึก':'rec'};
+const wdRem=(l,w)=>{ const b=l.nostock?(l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l)||''); return b+(l.lnote?(b?' · ':'')+l.lnote:''); };
 function wdFormHtml(w){
   const co=(S.settings&&S.settings.company)||'บริษัท เซนโซคอน (ประเทศไทย) จำกัด';
   const L=[...(w.lines||[])].sort((a,b)=>(a.nostock?1:0)-(b.nostock?1:0));
   const PER=15, pages=Math.max(1,Math.ceil(L.length/PER));
   const one=(pi)=>{ const part=L.slice(pi*PER,(pi+1)*PER);
     const rows=Array.from({length:PER},(_,i)=>{ const l=part[i]; const n=pi*PER+i+1;
-      return l?`<tr><td class="c">${n}</td><td>${esc(wdCode(l))}</td><td>${esc(l.name||'')}</td><td class="c">${esc(n0(l.qty))}${l.unit?' '+esc(l.unit):''}</td><td class="c">${esc(l.job||w.job||'')}</td><td>${esc(l.nostock?(l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l)||''))}</td></tr>`
+      return l?`<tr><td class="c">${n}</td><td>${esc(wdCode(l))}</td><td>${esc(l.name||'')}</td><td class="c">${esc(n0(l.qty))}${l.unit?' '+esc(l.unit):''}</td><td class="c">${esc(l.job||w.job||'')}</td><td>${esc(wdRem(l,w)||(''||''))}</td></tr>`
         :`<tr><td class="c">${n}</td><td></td><td></td><td></td><td></td><td></td></tr>`; }).join('');
     const sg=['ผู้ขอเบิก','ผู้สั่งเบิก','ผู้อนุมัติ','ผู้รับของ','ผู้จ่ายของ','ผู้บันทึก'];
     const nm={};
@@ -1949,7 +1950,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px so
 }
 function tWd(w){
   const L=w.lines||[], ok=L.filter(l=>!l.nostock), no=L.filter(l=>l.nostock);
-  const row=(l,i)=>[i+1,wdCode(l),l.name||'',num(l.qty),l.unit||'',l.nostock?(l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l))];
+  const row=(l,i)=>[i+1,wdCode(l),l.name||'',num(l.qty),l.unit||'',wdRem(l,w)];
   const sec=(txt,order)=>{ const r=['',txt,'','','','']; r.sec=true; r.order=!!order; return r; };
   const sub=txt=>{ const r=['',txt,'','','','']; r.sub=true; return r; };
   const rows=[];
@@ -3560,7 +3561,7 @@ const wdJaOf=w=>S.ja.find(a=>a.wdId===w.id);
 function withdrawConfirm(w){
   const needAp=apprReq('wd')&&!(w.appr&&w.appr.st==='approved');
   if(needAp&&w.status!=='draft'){ toast('ใบเบิกนี้ต้องได้รับอนุมัติก่อนจึงจะยืนยันเบิกได้'); return; }
-  const ls=(w.lines||[]).map(l=>{ const it=l.itemId&&S.items.find(i=>i.id===l.itemId); return {jk:l.jk,itemId:it?it.id:'',free:it?undefined:true,code:l.code||'',name:l.name,unit:l.unit||'',qty:l.qty,cost:it?it.cost:num(l.cost)}; });
+  const ls=(w.lines||[]).map(l=>{ const it=l.itemId&&S.items.find(i=>i.id===l.itemId); return {jk:l.jk,itemId:it?it.id:'',free:it?undefined:true,code:l.code||'',name:l.name,unit:l.unit||'',qty:l.qty,cost:it?it.cost:num(l.cost),lnote:l.lnote||'',wh:l.wh}; });
   withdrawModal({reqId:w.id,no:w.no,date:w.date,job:w.job,note:w.note,jaId:w.jaId,jaNo:w.jaNo,lines:ls,freeCount:ls.filter(l=>l.free).length,requester:w.requester,requesterBy:w.by,requesterById:w.byId,draft:w.status==='draft',needAp,sig:w.sig,sigDate:w.sigDate,appr:w.appr});
 }
 const noteRows=t=>String(t||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -3582,7 +3583,7 @@ const noteView=t=>{ const r=noteRows(t); if(!r.length) return null; return r.len
 function withdrawView(w){
   const L=w.lines||[], ok=L.filter(l=>!l.nostock), no=L.filter(l=>l.nostock);
   const sec=(txt,cls)=>h('tr',null,h('td',{colspan:5,style:'background:var(--bg);font-weight:700'},h('span',{class:'pill '+cls,style:'margin-right:8px'},txt[1]),txt[0]));
-  const row=l=>h('tr',null,h('td',{class:'mono'},wdCode(l)),h('td',null,l.name),h('td',{class:'num'},n0(l.qty)),h('td',null,l.unit||''),h('td',null,l.nostock?h('span',{class:'pill bad'},l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l))));
+  const row=l=>h('tr',null,h('td',{class:'mono'},wdCode(l)),h('td',null,l.name),h('td',{class:'num'},n0(l.qty)),h('td',null,l.unit||''),h('td',null,l.nostock?h('span',{class:'pill bad'},l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l)),l.lnote?h('div',{class:'hint'},'📝 '+l.lnote):null));
   const rows=[]; if(ok.length){ rows.push(sec(['มีของในสต็อก (เบิกได้)',ok.length],'good')); catSections(ok).forEach(cs=>{ rows.push(catRow(cs.cat,5)); cs.lines.forEach(l=>rows.push(row(l))); }); }
   if(no.length){ rows.push(sec(['ไม่มีของในสต็อก (ต้องสั่งสินค้า)',no.length],'bad')); catSections(no).forEach(cs=>{ rows.push(catRow(cs.cat,5)); cs.lines.forEach(l=>rows.push(row(l))); }); }
   openModal('ใบเบิกของ '+w.no,h('div',null,
@@ -3621,7 +3622,7 @@ function withdrawModal(init){
       rows.push(h('tr',{class:'wsec'},h('td',{colspan:5,style:'background:var(--bg);font-weight:700'},h('span',{class:'pill '+cls,style:'margin-right:8px'},ls.length),title)));
       catSections(ls).forEach(cs=>{ rows.push(catRow(cs.cat,5)); cs.lines.forEach(l=>rows.push(h('tr',null,
         h('td',{class:'mono',style:'white-space:nowrap'},wdCode(l)),
-        h('td',null,l.name,whPickUi(l)||(!l.nostock&&whOfLine(l)?h('div',{class:'hint'},'คลัง: '+whOfLine(l)):null)),
+        h('td',null,l.name,whPickUi(l)||(!l.nostock&&whOfLine(l)?h('div',{class:'hint'},'คลัง: '+whOfLine(l)):null),h('input',{type:'text',value:l.lnote||'',placeholder:'+ หมายเหตุรายการนี้',maxlength:200,'aria-label':'หมายเหตุรายการ '+(l.name||''),style:'width:100%;margin-top:4px;font-size:13px;min-height:30px;padding:3px 8px',oninput:e=>{ l.lnote=e.target.value; }})),
         h('td',{class:'num'},l.free?'-':n0(stockOf(l.itemId))+' '+(l.unit||'')),
         h('td',{style:'width:110px'},h('input',{value:l.qty,inputmode:'decimal','aria-label':'จำนวนเบิก',oninput:e=>{l.qty=e.target.value;check();},onchange:()=>draw()})),
         h('td',null,h('button',{class:'btn small danger',onclick:()=>{ const i=d.lines.indexOf(l); if(i>=0) d.lines.splice(i,1); draw(); }},'ลบ'))))); });
@@ -3642,7 +3643,7 @@ function withdrawModal(init){
     h('div',{class:'field',style:'margin-top:10px'},h('label',null,'หมายเหตุ (แยกเป็นข้อๆ)'),noteList(d.note,v=>{ d.note=v; })));
   if(canEdit('withdrawals')) body.append(sigBlock('withdrawals',d));
   const mkRec=()=>({sig:Object.keys(d.sig||{}).length?d.sig:undefined,sigDate:Object.keys(d.sigDate||{}).length?d.sigDate:undefined,appr:init.appr||undefined,no:d.no,date:d.date,job:d.job,requester:init.reqId?d.requester:((CU&&(CU.name||CU.username))||d.requester),by:init.reqId?(init.requesterBy||''):((CU&&CU.username)||''),byId:init.reqId?(init.requesterById||undefined):((CU&&CU.id)||undefined),confirmedBy:init.reqId?((CU&&(CU.name||CU.username))||''):undefined,jaId:d.jaId||undefined,jaNo:d.jaNo||undefined,note:d.note,lines:d.lines.map(l=>{ const have=stockOf(l.itemId); const ns=!!l.free||num(l.qty)>have;
-        return {jk:l.jk,cat:catOf(l)||undefined,itemId:l.itemId,free:l.free?1:undefined,nostock:ns?1:undefined,remark:ns?(l.free?'ไม่มีในสต็อก (ไม่อยู่ในฐานข้อมูล)':(have>0?'ไม่มีในสต็อก (คงเหลือ '+n0(have)+')':'ไม่มีในสต็อก')):undefined,code:l.code||'',name:l.name,unit:l.unit,qty:num(l.qty),cost:l.cost,wh:(ns?undefined:(l.wh||undefined))}; })});
+        return {jk:l.jk,cat:catOf(l)||undefined,itemId:l.itemId,free:l.free?1:undefined,nostock:ns?1:undefined,remark:ns?(l.free?'ไม่มีในสต็อก (ไม่อยู่ในฐานข้อมูล)':(have>0?'ไม่มีในสต็อก (คงเหลือ '+n0(have)+')':'ไม่มีในสต็อก')):undefined,code:l.code||'',name:l.name,unit:l.unit,qty:num(l.qty),cost:l.cost,wh:(ns?undefined:(l.wh||undefined)),lnote:(l.lnote||'').trim()||undefined}; })});
   openModal(init.draft?'แก้ไขแบบร่างใบเบิก '+(d.no||''):'ใบเบิกของใหม่',body,[
     h('button',{class:'btn',onclick:closeModal},'ยกเลิก'),
     (!init.reqId||init.draft)?h('button',{class:'btn',title:'เก็บไว้ก่อน ยังไม่ตัดสต๊อก กลับมาแก้ไขต่อได้',onclick:async(ev)=>{
