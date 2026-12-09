@@ -1924,7 +1924,7 @@ function tWdList(){ return {name:'ใบเบิกของ '+nowStamp(),title
 const wdCode=l=>l.code||((S.items.find(i=>i.id===l.itemId)||{}).code)||'';
 /* ฟอร์มใบเบิก / ใบโอน สินค้า วัสดุอุปกรณ์ ตามแบบของบริษัท (A4: 1 ใบ/ครึ่งหน้า ใบละ 15 รายการ พิมพ์ซ้ำ 2 ฉบับ) */
 const WD_KEY={'ผู้ขอเบิก':'req','ผู้สั่งเบิก':'ord','ผู้อนุมัติ':'appr','ผู้รับของ':'recv','ผู้จ่ายของ':'pay','ผู้บันทึก':'rec'};
-const wdRem=(l,w)=>{ const b=l.nostock?(l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l)||''); return b+(l.lnote?(b?' · ':'')+l.lnote:''); };
+const wdRem=(l,w)=>{ if(l.nostock){ const b=l.remark||'ไม่มีในสต็อก'; return b+(l.lnote?' · '+l.lnote:''); } return l.lnote||l.remark||whOfLine(l)||''; };
 function wdFormHtml(w){
   const co=(S.settings&&S.settings.company)||'บริษัท เซนโซคอน (ประเทศไทย) จำกัด';
   const L=[...(w.lines||[])].sort((a,b)=>(a.nostock?1:0)-(b.nostock?1:0));
@@ -3584,7 +3584,7 @@ const noteView=t=>{ const r=noteRows(t); if(!r.length) return null; return r.len
 function withdrawView(w){
   const L=w.lines||[], ok=L.filter(l=>!l.nostock), no=L.filter(l=>l.nostock);
   const sec=(txt,cls)=>h('tr',null,h('td',{colspan:5,style:'background:var(--bg);font-weight:700'},h('span',{class:'pill '+cls,style:'margin-right:8px'},txt[1]),txt[0]));
-  const row=l=>h('tr',null,h('td',{class:'mono'},wdCode(l)),h('td',null,l.name),h('td',{class:'num'},n0(l.qty)),h('td',null,l.unit||''),h('td',null,l.nostock?h('span',{class:'pill bad'},l.remark||'ไม่มีในสต็อก'):(l.remark||whOfLine(l)),l.lnote?h('div',{class:'hint'},'📝 '+l.lnote):null));
+  const row=l=>h('tr',null,h('td',{class:'mono'},wdCode(l)),h('td',null,l.name),h('td',{class:'num'},n0(l.qty)),h('td',null,l.unit||''),h('td',null,l.nostock?h('span',{class:'pill bad'},l.remark||'ไม่มีในสต็อก'):(l.lnote||l.remark||whOfLine(l)),l.nostock&&l.lnote?h('div',{class:'hint'},'📝 '+l.lnote):null));
   const rows=[]; if(ok.length){ rows.push(sec(['มีของในสต็อก (เบิกได้)',ok.length],'good')); catSections(ok).forEach(cs=>{ rows.push(catRow(cs.cat,5)); cs.lines.forEach(l=>rows.push(row(l))); }); }
   if(no.length){ rows.push(sec(['ไม่มีของในสต็อก (ต้องสั่งสินค้า)',no.length],'bad')); catSections(no).forEach(cs=>{ rows.push(catRow(cs.cat,5)); cs.lines.forEach(l=>rows.push(row(l))); }); }
   openModal('ใบเบิกของ '+w.no,h('div',null,
