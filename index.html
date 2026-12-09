@@ -1841,18 +1841,19 @@ function tableCsv(t){
 function tableHtml(t){
   const s=S.settings||{}, f=v=>typeof v==='number'&&isFinite(v)?(Number.isInteger(v)?n0(v):n2(v)):esc(v==null?'':v), isN=v=>typeof v==='number';
   const wide=t.head.length>6;
+  const cg=t.colw?'<colgroup>'+t.colw.map(w=>`<col style="width:${w}%">`).join('')+'</colgroup>':'';
   const body=t.rows.map(r=>(r.sec||r.sub)?`<tr class="${r.sub?'sub':'sec'+(r.order?' ord':'')}"><td colspan="${t.head.length}">${esc(r[1]||r[0])}</td></tr>`:'<tr>'+t.head.map((_,i)=>`<td${isN(r[i])?' class="n"':''}>${f(r[i])}</td>`).join('')+'</tr>').join('');
   const foot=(t.foot||[]).map(r=>'<tr class="ft">'+t.head.map((_,i)=>`<td${isN(r[i])?' class="n"':''}>${f(r[i])}</td>`).join('')+'</tr>').join('');
   return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(t.title)}</title><style>
 body{font:${wide?11:13}px/1.45 Tahoma,'Leelawadee UI','Noto Sans Thai',sans-serif;color:#111;margin:0}
 h1{font-size:18px;margin:0}h2{font-size:14px;margin:2px 0 8px;font-weight:600}.co{font-size:12px;color:#444}
 .meta{margin:6px 0 10px;font-size:12px}.meta b{display:inline-block;min-width:80px}
-table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 6px;vertical-align:top}th{background:#e8eef5;text-align:left}
+table{width:100%;border-collapse:collapse${t.colw?';table-layout:fixed':''}}th,td{border:1px solid #999;padding:3px 6px;vertical-align:top${t.colw?';overflow-wrap:anywhere':''}}th{background:#e8eef5;text-align:left}
 td.n{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid}tr.ft td{font-weight:700;background:#f3f3f3}tr.sec td{font-weight:700;background:#dfe7f0;border-top:2px solid #666}tr.sec.ord td{background:#fde2e2;color:#9b1c1c}tr.sub td{background:#eef2f7;font-weight:600}
 .pd{margin-top:8px;font-size:10px;color:#777}@page{size:A4 ${wide?'landscape':'portrait'};margin:12mm}</style></head><body>
 <div class="co">${esc(s.company||'')}</div><h1>${esc(t.title)}</h1>
 <div class="meta">${(t.meta||[]).map(m=>`<div><b>${esc(m[0])}</b> ${esc(m.slice(1).join('  '))}</div>`).join('')}</div>
-<table><thead><tr>${t.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}${foot}</tbody></table>${(t.extra||[]).map(x=>`<h2 style="margin-top:16px">${esc(x.title)}</h2>${x.note?`<div class="meta">${esc(x.note)}</div>`:''}<table style="width:auto;min-width:60%"><thead><tr>${x.head.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r=>`<tr${r.hl?' class="ft"':''}>`+x.head.map((_,i)=>`<td${isN(r[i])?' class="n"':''}>${f(r[i])}</td>`).join('')+'</tr>').join('')}</tbody></table>`).join('')}
+<table>${cg}<thead><tr>${t.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}${foot}</tbody></table>${(t.extra||[]).map(x=>`<h2 style="margin-top:16px">${esc(x.title)}</h2>${x.note?`<div class="meta">${esc(x.note)}</div>`:''}<table style="width:auto;min-width:60%"><thead><tr>${x.head.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r=>`<tr${r.hl?' class="ft"':''}>`+x.head.map((_,i)=>`<td${isN(r[i])?' class="n"':''}>${f(r[i])}</td>`).join('')+'</tr>').join('')}</tbody></table>`).join('')}
 <div class="pd">พิมพ์เมื่อ ${thDate(today())}</div></body></html>`;
 }
 async function pdfSave(html,name,landscape){
@@ -1879,7 +1880,7 @@ async function previewDoc(getT){
   const esc=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(); } };
   document.addEventListener('keydown',esc,true);
   const fr=h('iframe',{title:'ตัวอย่าง PDF',style:'width:100%;height:100%;border:0;background:#fff;border-radius:8px'}); fr.srcdoc=html;
-  bg.append(h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'ตัวอย่าง PDF',style:'width:min(960px,100%);height:min(92vh,1100px);display:flex;flex-direction:column'},
+  bg.append(h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'ตัวอย่าง PDF',style:'width:min('+(land?1240:960)+'px,100%);height:min(92vh,1100px);display:flex;flex-direction:column'},
     h('header',null,h('h2',{style:'margin:0'},'ตัวอย่าง PDF — '+(t.title||t.name||'')),h('button',{class:'btn small',onclick:done,'aria-label':'ปิด'},'ปิด')),
     h('div',{style:'flex:1;min-height:0;padding:0 4px'},fr),
     h('footer',null,h('button',{class:'btn',onclick:done},'ปิด'),h('button',{class:'btn primary',onclick:()=>pdfSave(html,base,land)},'พิมพ์ / บันทึกเป็น PDF'))));
@@ -1916,7 +1917,7 @@ function tJob(j){ return {name:'งาน '+(j.title||''),title:j.title||'งา
 function tBomList(list){ return {name:'BOM เครื่องจักร '+nowStamp(),title:'รายการ BOM เครื่องจักร',head:['BOM','โฟลเดอร์','ลูกค้า','ประเภท','รายการ','รวมต่อเครื่อง'],rows:list.map(({b,c})=>[b.title||'',b.folder||'',b.customer||'',BKIND[b.kind]||'',(b.lines||[]).length,c.withReserve])}; }
 function tBom(d){ const c=bomCalc(d);
   return {name:'BOM '+(d.title||''),title:'BOM: '+(d.title||''),meta:[['รุ่น',d.model||''],['ลูกค้า',d.customer||''],['งาน',d.job||'']],
-    head:['กลุ่ม','ชิ้นส่วน','รายการ','รหัส','ขนาด','รุ่น','จำนวน','ราคา/หน่วย','รวม','ประเภทสั่ง','ร้าน','หมายเหตุ'],
+    head:['กลุ่ม','ชิ้นส่วน','รายการ','รหัส','ขนาด','รุ่น','จำนวน','ราคา/หน่วย','รวม','ประเภทสั่ง','ร้าน','หมายเหตุ'],colw:[8,6,23,13,5,6,5,7,7,9,5,6],
     rows:d.lines.map((l,i)=>[l.group||'',l.part||'',l.name||'',l.code||'',l.size||'',l.model||'',c.lines[i].q,c.lines[i].p,c.lines[i].t,BBUCKET[c.lines[i].bucket]||'',l.supplier||'',l.remark||'']),
     foot:[['','','','','','','','รวมรายการ',c.sub],['','','','','','','','สำรอง '+(c.reserve*100)+'%',c.sub*c.reserve],['','','','','','','','รวมต่อเครื่อง',c.withReserve],['','','','','','','','จำนวนเครื่อง',c.units]]}; }
 function tWdList(){ return {name:'ใบเบิกของ '+nowStamp(),title:'รายการใบเบิกของ',head:['เลขที่','วันที่','งาน / เครื่อง','ผู้เบิก','จำนวนรายการ','ไม่มีในสต็อก'],rows:[...vwd()].sort((a,b)=>(b.no||'').localeCompare(a.no||'')).map(w=>[w.no||'',w.date||'',w.job||'',w.requester||'',(w.lines||[]).length,(w.lines||[]).filter(l=>l.nostock).length])}; }
