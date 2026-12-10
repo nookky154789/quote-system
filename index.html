@@ -1917,10 +1917,98 @@ function tJobs(list){ return {name:'งานที่เคยทำ '+nowStamp
 function tJob(j){ return {name:'งาน '+(j.title||''),title:j.title||'งาน',meta:[['แผ่นงาน',j.sheet||''],...(jobCost(j)?[['ต้นทุน',jobCost(j)]]:[])],head:['#','รายการ','จำนวน','ต้นทุน/หน่วย','รวม'],rows:(j.lines||[]).map((l,i)=>[i+1,l.name||'',num(l.qty),num(l.cost),num(l.qty)*num(l.cost)]),foot:[['','รวมรายการ','','',(j.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.cost),0)]]}; }
 function tBomList(list){ return {name:'BOM เครื่องจักร '+nowStamp(),title:'รายการ BOM เครื่องจักร',head:['BOM','โฟลเดอร์','ลูกค้า','ประเภท','รายการ','รวมต่อเครื่อง'],rows:list.map(({b,c})=>[b.title||'',b.folder||'',b.customer||'',BKIND[b.kind]||'',(b.lines||[]).length,c.withReserve])}; }
 function tBom(d){ const c=bomCalc(d);
-  return {name:'BOM '+(d.title||''),title:'BOM: '+(d.title||''),meta:[['รุ่น',d.model||''],['ลูกค้า',d.customer||''],['งาน',d.job||'']],
+  return {name:'BOM '+(d.title||''),xlsxFn:()=>bomXlsx(d),title:'BOM: '+(d.title||''),meta:[['รุ่น',d.model||''],['ลูกค้า',d.customer||''],['งาน',d.job||'']],
     head:['กลุ่ม','ชิ้นส่วน','รายการ','รหัส','ขนาด','รุ่น','จำนวน','ราคา/หน่วย','รวม','ประเภทสั่ง','ร้าน','หมายเหตุ'],colw:[8,6,23,13,5,6,5,7,7,9,5,6],
     rows:d.lines.map((l,i)=>[l.group||'',l.part||'',l.name||'',l.code||'',l.size||'',l.model||'',c.lines[i].q,c.lines[i].p,c.lines[i].t,BBUCKET[c.lines[i].bucket]||'',l.supplier||'',l.remark||'']),
     foot:[['','','','','','','','รวมรายการ',c.sub],['','','','','','','','สำรอง '+(c.reserve*100)+'%',c.sub*c.reserve],['','','','','','','','รวมต่อเครื่อง',c.withReserve],['','','','','','','','จำนวนเครื่อง',c.units]]}; }
+/* ---------- ส่งออก BOM เป็น Excel ตามฟอร์มต้นฉบับ (Machine/Model + พารามิเตอร์ + Bill of Materials แยกกลุ่ม) ---------- */
+async function bomXlsx(d){
+  await loadJs('vendor/exceljs.min.js');
+  const c=bomCalc(d), G=bomGroups(d), lines=d.lines||[], P=d.params||[];
+  const wb=new ExcelJS.Workbook(); wb.creator=(S.settings&&S.settings.company)||'';
+  const nm=String(d.model||d.title||'BOM').replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'BOM';
+  const ws=wb.addWorksheet(nm,{views:[{state:'frozen',ySplit:8,showGridLines:true,zoomScale:130}],
+    pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:8',margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+  const W=[9.1,10.9,15.7,9.1,9.1,9.1,9.1,9.1,9.1,5.7,9.5,9.5,9.5,4.1,14.6,14.6];
+  ws.columns=W.map(w=>({width:w}));
+  const FN='Tahoma', F=o=>Object.assign({name:FN,size:8},o||{});
+  const TH={style:'thin',color:{argb:'FF000000'}}, MD={style:'medium',color:{argb:'FF000000'}};
+  const NF=v=>Number.isInteger(+v)?'#,##0;-#,##0;"-"':'#,##0.00;-#,##0.00;"-"';
+  const fill=rgb=>({type:'pattern',pattern:'solid',fgColor:{argb:rgb}});
+  const put=(r,c1,c2,val,o)=>{ o=o||{}; if(c2>c1) ws.mergeCells(r,c1,r,c2); const cell=ws.getCell(r,c1);
+    if(val!==undefined&&val!==null&&val!=='') cell.value=val;
+    cell.font=F(o.font); cell.alignment=Object.assign({vertical:'middle',horizontal:'left',wrapText:!!o.wrap},o.al); if(o.fmt) cell.numFmt=o.fmt; if(o.fill) cell.fill=fill(o.fill);
+    for(let k=c1;k<=c2;k++){ const x=ws.getCell(r,k); x.border=Object.assign({},o.border||{top:TH,bottom:TH,left:TH,right:TH}); if(o.fill) x.fill=fill(o.fill); }
+    return cell; };
+  const ctr={horizontal:'center'};
+  /* ---- หัวกระดาษ (แถว 1-5) ---- */
+  put(1,1,1,'Machine :',{font:{bold:true},border:{top:MD,bottom:TH,left:MD,right:TH}});
+  put(1,2,6,d.machine||d.title||'',{font:{bold:true}});
+  put(1,7,10,'Model : '+(d.model||d.title||''),{font:{bold:true},al:ctr});
+  put(1,11,11,'QTY = '+(c.units||1),{font:{bold:true},fill:'FFFFFF00',al:ctr});
+  const bl=[[1,'FFFFC000'],[2,'FFFFFF00'],[3,'FF00B0F0']];
+  bl.forEach(([k,col],i)=>{ put(i+1,12,12,k+'.'+(BBUCKET[k]||''),{font:{bold:true,size:7},fill:col,al:{shrinkToFit:true}}); put(i+1,13,13,0,{al:ctr,fmt:'#,##0;-#,##0;"-"'}); });
+  put(4,12,12,'รวม',{font:{bold:true},al:ctr}); put(5,12,12,num(d.reserve),{font:{bold:true},al:ctr,fmt:'0%',fill:'FF00B050'});
+  put(1,14,16,'ชื่องาน : '+String(d.job||'').replace(/^ชื่องาน\s*:\s*/,''),{font:{bold:true}});
+  put(2,14,16,'JA : '+(d.ja||''),{font:{bold:true}});
+  put(3,14,16,'เจ้าของงาน : '+(d.customer||''),{font:{bold:true}});
+  put(4,14,16,'ผู้ตรวจสอบ :',{font:{bold:true}});
+  put(5,14,16,'ผู้ระบุข้อมูล : '+(d.modBy||''),{font:{bold:true}});
+  /* พารามิเตอร์ 4 ชุด x 4 แถว (แถว 2-5): ชื่อ + ช่องค่าสีเหลือง */
+  const blocks=[[1,1,2],[4,5,6],[7,7,8],[9,10,11]]; /* [colชื่อเริ่ม, colชื่อจบ, colค่า] */
+  for(let r=2;r<=5;r++) for(let k=1;k<=11;k++){ ws.getCell(r,k).border={top:TH,bottom:TH,left:TH,right:TH}; ws.getCell(r,k).font=F(); }
+  P.slice(0,16).forEach((pm,i)=>{ const b=blocks[Math.floor(i/4)], r=2+(i%4);
+    put(r,b[0],b[1],pm.label||pm.key,{font:{bold:true}}); put(r,b[2],b[2],pm.value===''?'':(isNaN(+pm.value)?pm.value:+pm.value),{fill:'FFFFFF00',al:ctr}); });
+  /* ---- หัวข้อตาราง (แถว 6-8) ---- */
+  put(6,1,16,'Bill of Materials',{font:{size:12,bold:true},al:ctr,border:{top:MD,bottom:MD,left:MD,right:MD}}); ws.getRow(6).height=18;
+  const hd=(r1,r2,c1,c2,t,fm)=>{ if(r2>r1||c2>c1) ws.mergeCells(r1,c1,r2,c2); const x=ws.getCell(r1,c1); x.value=t; x.font=F({bold:true}); x.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+    for(let r=r1;r<=r2;r++) for(let k=c1;k<=c2;k++){ ws.getCell(r,k).border={top:MD,bottom:r===r2?MD:TH,left:TH,right:TH}; ws.getCell(r,k).fill=fill('FFEFEFEF'); } };
+  hd(7,8,1,1,'Retort\nPart'); hd(7,8,2,2,'Part\nName'); hd(7,8,3,3,'รหัส'); hd(7,8,4,5,'Material Name'); hd(7,8,6,7,'Size'); hd(7,8,8,9,'Model');
+  hd(7,7,10,10,'Qty'); hd(8,8,10,10,'1เครื่อง'); hd(7,8,11,11,'Price'); hd(7,8,12,12,'Total'); hd(7,8,13,13,'Total\nGroup Price'); hd(7,8,14,14,'Code'); hd(7,8,15,15,'Remarks'); hd(7,8,16,16,'Supplier');
+  ws.getRow(7).height=14; ws.getRow(8).height=12;
+  /* ---- รายการ ---- */
+  let r=9; const first=9, rowOf=new Array(lines.length);
+  const hgt=(txt,chars)=>{ const n=Math.max(1,Math.ceil(String(txt||'').length/chars)); return Math.max(12.75,n*11); };
+  G.forEach(g=>{
+    const r0=r;
+    g.idx.forEach((i,gi)=>{ const l=lines[i], cl=c.lines[i]; rowOf[i]=r;
+      const top=gi===0?MD:TH, bot=gi===g.idx.length-1?MD:TH;
+      const bd={top,bottom:bot,left:TH,right:TH};
+      put(r,2,2,l.part||'',{al:ctr,border:bd,wrap:true});
+      put(r,3,3,l.code||'',{border:bd,wrap:true});
+      if(l.size){ put(r,4,5,l.name||'',{border:bd,wrap:true}); put(r,6,7,l.size,{border:bd,wrap:true}); } else put(r,4,7,l.name||'',{border:bd,wrap:true});
+      put(r,8,9,l.model||'',{al:ctr,border:bd,wrap:true});
+      put(r,10,10,cl.q,{al:ctr,border:bd,fmt:NF(cl.q)});
+      put(r,11,11,cl.p,{al:ctr,border:bd,fmt:NF(cl.p)});
+      put(r,12,12,{formula:'J'+r+'*K'+r,result:cl.t},{al:ctr,border:bd,fmt:'#,##0;-#,##0;"-"'});
+      put(r,14,14,cl.bucket,{al:ctr,border:bd});
+      put(r,15,15,l.remark||'',{border:bd,wrap:true});
+      put(r,16,16,l.supplier||'',{border:bd,wrap:true});
+      ws.getRow(r).height=Math.max(hgt(l.name,l.size?22:44),hgt(l.code,17),hgt(l.model,20),hgt(l.remark,16),hgt(l.supplier,16));
+      r++; });
+    const r1=r-1;
+    if(r1>r0) ws.mergeCells(r0,1,r1,1);
+    const a=ws.getCell(r0,1); a.value=g.name||''; a.font=F({bold:true}); a.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+    const tot=g.idx.reduce((x,i)=>x+c.lines[i].t,0);
+    if(r1>r0) ws.mergeCells(r0,13,r1,13);
+    const m=ws.getCell(r0,13); m.value={formula:'SUM(L'+r0+':L'+r1+')',result:tot}; m.font=F({bold:true}); m.numFmt='#,##0;-#,##0;"-"'; m.alignment={horizontal:'center',vertical:'middle'};
+    for(let k=r0;k<=r1;k++){ ws.getCell(k,1).border={top:k===r0?MD:TH,bottom:k===r1?MD:TH,left:MD,right:TH}; ws.getCell(k,13).border={top:k===r0?MD:TH,bottom:k===r1?MD:TH,left:TH,right:TH}; }
+  });
+  const last=r-1;
+  /* ---- สรุปด้านบน (สูตรอ้างอิงตาราง) ---- */
+  const L=last>=first?'L'+first+':L'+last:'L9:L9', Nn=last>=first?'N'+first+':N'+last:'N9:N9';
+  [1,2,3].forEach(k=>{ const x=ws.getCell(k,13); x.value={formula:'SUMIF('+Nn+','+k+','+L+')',result:c.buckets[k]||0}; });
+  ws.getCell(4,13).value={formula:'SUM(M1:M3)',result:c.sub}; ws.getCell(5,13).value={formula:'M4*(1+L5)',result:c.withReserve};
+  put(4,13,13,{formula:'SUM(M1:M3)',result:c.sub},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'});
+  put(5,13,13,{formula:'M4*(1+L5)',result:c.withReserve},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'});
+  /* ---- ท้ายตาราง ---- */
+  r=last+1;
+  put(r,11,12,'รวมรายการ',{font:{bold:true},al:ctr}); put(r,13,13,{formula:'SUM(L'+first+':L'+last+')',result:c.sub},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'}); r++;
+  put(r,11,12,'สำรอง '+Math.round(c.reserve*100)+'%',{font:{bold:true},al:ctr}); put(r,13,13,{formula:'M'+(r-1)+'*L5',result:c.sub*c.reserve},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'}); r++;
+  put(r,11,12,'รวมต่อเครื่อง',{font:{bold:true},al:ctr}); put(r,13,13,{formula:'M'+(r-2)+'+M'+(r-1),result:c.withReserve},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'}); r++;
+  if((c.units||1)!==1){ put(r,11,12,'จำนวนเครื่อง',{font:{bold:true},al:ctr}); put(r,13,13,c.units,{font:{bold:true},al:ctr}); r++; put(r,11,12,'รวมทั้งหมด',{font:{bold:true},al:ctr}); put(r,13,13,{formula:'M'+(r-2)+'*M'+(r-1),result:c.total},{font:{bold:true},al:ctr,fmt:'#,##0;-#,##0;"-"'}); }
+  return await wb.xlsx.writeBuffer();
+}
 function tWdList(){ return {name:'ใบเบิกของ '+nowStamp(),title:'รายการใบเบิกของ',head:['เลขที่','วันที่','งาน / เครื่อง','ผู้เบิก','จำนวนรายการ','ไม่มีในสต็อก'],rows:[...vwd()].sort((a,b)=>(b.no||'').localeCompare(a.no||'')).map(w=>[w.no||'',w.date||'',w.job||'',w.requester||'',(w.lines||[]).length,(w.lines||[]).filter(l=>l.nostock).length])}; }
 const wdCode=l=>l.code||((S.items.find(i=>i.id===l.itemId)||{}).code)||'';
 /* ฟอร์มใบเบิก / ใบโอน สินค้า วัสดุอุปกรณ์ ตามแบบของบริษัท (A4: 1 ใบ/ครึ่งหน้า ใบละ 15 รายการ พิมพ์ซ้ำ 2 ฉบับ) */
