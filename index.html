@@ -2340,7 +2340,7 @@ function bomsImport(){
 const bomCanMake=()=>canEdit('withdrawals')||canEdit('po');
 function bomMake(d){
   const opts=[];
-  if(canEdit('po')){ opts.push(['tech','ใบขอซื้อ — ฟอร์มช่าง','ใบขอซื้อจากผู้ใช้ (รายการที่ยังไม่มีของในสต็อก/ต้องสั่ง)']); opts.push(['buy','ใบขอซื้อ — ฟอร์มจัดซื้อ','ฟอร์มจัดซื้อ A4 แนวนอน มีซื้อครั้งล่าสุดและเทียบราคา 3 เจ้า']); }
+  if(canEdit('po')){ opts.push(['tech','ใบขอซื้อ — ฟอร์มช่าง','ใบขอซื้อจากผู้ใช้ (ทุกรายการใน BOM)']); opts.push(['buy','ใบขอซื้อ — ฟอร์มจัดซื้อ','ฟอร์มจัดซื้อ A4 แนวนอน มีซื้อครั้งล่าสุดและเทียบราคา 3 เจ้า']); }
   if(canEdit('withdrawals')) opts.push(['wd','ใบเบิกของ','เบิกวัสดุจากสต็อกตามรายการใน BOM']);
   let pick=opts[0][0];
   const box=h('div',null,h('div',{class:'hint',style:'margin-bottom:8px'},'เลือกว่าจะส่งรายการใน BOM นี้ไปที่ไหน'),...opts.map(([k,t,sub])=>h('label',{style:'display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line,#ddd);border-radius:8px;margin-bottom:8px;cursor:pointer'},h('input',{type:'radio',name:'bomMk',checked:k===pick,onchange:()=>{ pick=k; }}),h('span',null,h('b',null,t),h('br'),h('span',{class:'hint'},sub)))));
@@ -2349,12 +2349,12 @@ function bomMake(d){
     const c=bomCalc(d), u=c.units||1; const byCode=new Map(), byName=new Map();
     S.items.forEach(i=>{ if(i.code) byCode.set(String(i.code).trim().toLowerCase(),i); const n=String(i.name||'').trim().toLowerCase(); if(n&&!byName.has(n)) byName.set(n,i); });
     const ls=[];
-    (d.lines||[]).forEach((l,ix)=>{ const cl=c.lines[ix]; const q=(cl&&cl.q||0)*u; if(!(q>0)||(+cl.bucket||1)===1) return;
+    (d.lines||[]).forEach((l,ix)=>{ const cl=c.lines[ix]; const q=(cl&&cl.q||0)*u; if(!(q>0)) return;
       const it=(l.code&&byCode.get(String(l.code).trim().toLowerCase()))||byName.get(String(l.name||'').trim().toLowerCase());
       if(it) ls.push({itemId:it.id,code:it.code||'',name:it.name,unit:it.unit||'',qty:q,cost:it.cost});
       else ls.push({itemId:'',code:l.code||'',name:[l.part,l.name,l.size].filter(Boolean).join(' · ')||l.code||'-',unit:'',qty:q,cost:cl.p||0}); });
-    if(!ls.length){ toast('BOM นี้ไม่มีรายการที่ต้องสั่งซื้อ (ทุกรายการมีของในสต็อกแล้ว)'); return; }
-    if(!await ask('สร้างใบขอซื้อ ('+(pick==='buy'?'ฟอร์มจัดซื้อ':'ฟอร์มช่าง')+') จาก BOM '+ls.length+' รายการที่ต้องสั่ง?')) return;
+    if(!ls.length){ toast('BOM นี้ไม่มีรายการที่จำนวนมากกว่า 0'); return; }
+    if(!await ask('สร้างใบขอซื้อ ('+(pick==='buy'?'ฟอร์มจัดซื้อ':'ฟอร์มช่าง')+') จาก BOM '+ls.length+' รายการ (ทุกรายการใน BOM)?')) return;
     const made=await poCreate(ls,[d.title,d.customer].filter(Boolean).join(' / '),'สร้างจาก BOM: '+(d.title||'')+(u>1?' (x'+u+' เครื่อง)':''),pick,{customer:d.customer||'',...(d.model?{machine:d.model}:{})});
     closeModal(); if(made.length){ view='po'; render(); poModal(made[0]); toast('สร้างใบขอซื้อแล้ว '+made[0].no); }
   }},'ตกลง')]);
