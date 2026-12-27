@@ -1,0 +1,38 @@
+# ข้อมูลราคา ลูกค้า BOM
+boms.js
+jobs.js
+seed.js
+stockimp.js
+data/
+private/
+สำรองข้อมูล-*.json
+backup*.json
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.db
+*.sqlite*
+*.zip
+*.rar
+*.7z
+
+# ความลับ
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+key.properties
+supabase/.temp/
+supabase/.branches/
+
+# ไฟล์ build
+node_modules/
+build/
+dist/
+*.exe
+.dart_tool/
