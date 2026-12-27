@@ -1,8 +1,16 @@
 -- =====================================================================
 --  ระบบประมาณราคา / เสนอราคา / เบิกของ  —  Supabase schema
 --  วิธีใช้: Supabase Dashboard > SQL Editor > New query > วางทั้งไฟล์ > Run
---  รันซ้ำได้ ไม่ทำให้ข้อมูลหาย
+--  สำหรับโปรเจกต์ใหม่เท่านั้น ห้ามรันกับฐานข้อมูลที่ใช้งานอยู่
 -- =====================================================================
+-- !! ใช้กับโปรเจกต์ใหม่เท่านั้น ฐานข้อมูลที่ใช้งานอยู่มีตารางและสิทธิ์ที่ไฟล์นี้ไม่มี
+--    ถ้ารันทับ ฟังก์ชันสิทธิ์และ policy จะถอยกลับเป็นรุ่นเก่า จึงหยุดให้ก่อนทำอะไร
+do $$ begin
+  if to_regclass('public.audit_log') is not null or to_regclass('public.line_links') is not null
+     or to_regclass('public.items_nocost') is not null then
+    raise exception 'หยุด: ฐานข้อมูลนี้ใหม่กว่า schema.sql ห้ามรันทับ';
+  end if;
+end $$;
 create extension if not exists pgcrypto with schema extensions;
 
 -- ---------- ผู้ใช้ + สิทธิ์ ----------
@@ -128,7 +136,7 @@ create or replace function public.admin_set_password(p_user uuid, p_password tex
 language plpgsql security definer set search_path = public, extensions, auth as $$
 begin
   if not public.is_admin() then raise exception 'admin only'; end if;
-  if length(coalesce(p_password, '')) < 6 then raise exception 'password too short'; end if;
+  if length(coalesce(p_password, '')) < 8 then raise exception 'password too short'; end if;
   update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now()
    where id = p_user;
 end $$;
